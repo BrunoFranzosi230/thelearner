@@ -79,3 +79,7 @@ To turn on AI questions:
 ## Privacy
 
 No course material is included in this repository. Study sets are made in each student's browser from the files they upload, and nothing is sent to a server unless the optional AI mode is switched on.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
