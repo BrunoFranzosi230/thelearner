@@ -72,11 +72,39 @@ To turn on AI questions:
    - `ANTHROPIC_MODEL` (optional) = a different model name if you want one.
 3. Redeploy (**Deployments → ⋯ → Redeploy**). The upload box will show a "Write the questions with AI" option.
 
+## Accounts and sync (optional, free)
+
+Students can **sign in** (e-mail and password, or Google) to keep their progress online and use it on any device, or **continue as a guest** and keep everything in the browser. A guest's sets move into the account the first time they sign in on that device.
+
+To switch accounts on, add these in Vercel (**Project → Settings → Environment Variables**, or through **Storage**):
+
+| Variable | Where it comes from | Needed for |
+|---|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel **Storage → Upstash for Redis** (free plan). Connecting it to the project fills these in. | Accounts and sync |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud Console → APIs & Services → Credentials → OAuth client (Web application). Authorised redirect URI: `https://YOUR-SITE/api/google` | "Continue with Google" |
+| `SITE_URL` (optional) | Your site address, for example `https://thelearner.vercel.app` | Fixes the Google return address |
+
+Without them the site works as before, guest only.
+
+## Security
+
+- Strict Content Security Policy (scripts only from the site itself and cdnjs), HSTS, `X-Frame-Options: DENY`, `nosniff`, a tight `Permissions-Policy` and same-origin isolation headers (`vercel.json`).
+- Passwords are hashed with scrypt and a random salt and compared in constant time. Unknown e-mails take as long to check as real ones.
+- Sessions are random 256-bit tokens stored hashed on the server, in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Lax`, for 30 days.
+- Every write needs a custom header and a same-site `Origin`, which blocks cross-site request forgery.
+- Rate limits on sign-up, sign-in (per address and per e-mail), saving and the AI writer.
+- Google sign-in uses the authorization-code flow with PKCE and a one-time `state` that is checked and then deleted.
+- The AI writer only works for signed-in users (or with the access code), so strangers can't spend the owner's credit.
+- No secrets live in the code. They are environment variables in Vercel.
+
+Report a problem privately to the repository owner rather than in a public issue.
+
 ## Files
 
-- `index.html`: the whole app.
+- `index.html`, `app.js`, `app.css`: the app.
 - `api/status.js`: tells the page whether AI is switched on.
 - `api/generate.js`: optional AI question writer (only used when a key is set).
+- `api/auth.js`, `api/google.js`, `api/progress.js`, `api/_lib.js`: accounts, Google sign-in and progress sync.
 - `manifest.webmanifest`, `sw.js`: let it install on a phone home screen and work offline.
 - `icons/`, `favicon.svg`: the app icon (`icons/icon.svg` is the editable master).
 

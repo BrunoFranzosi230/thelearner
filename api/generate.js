@@ -1,5 +1,7 @@
 // Optional: writes questions with Claude when ANTHROPIC_API_KEY is set in Vercel.
 // Uses Anthropic API billing (pay per use), not a Claude.ai subscription.
+import { route, checkWrite, readJson, HttpError, currentUser, storageReady, rateLimit, clientIp } from "./_lib.js";
+
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 
 const RULES = `Rules:
@@ -15,16 +17,27 @@ Return only JSON in this exact shape:
 {"questions":[{"topic":"...","q":"...","options":["...","...","...","..."],"answer":0,"hint":"...","why":"..."}]}
 "answer" is the 0-based index of the correct option.`;
 
-export default async function handler(req, res) {
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(503).json({ error: "AI is not set up on this site. Use the free question maker." });
-
-  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-  if (process.env.ACCESS_CODE && body.code !== process.env.ACCESS_CODE) {
-    return res.status(401).json({ error: "Wrong access code. Ask the site owner for it." });
+// Who may spend the site owner's AI credit: anyone with the access code, or (when accounts are on) signed-in users.
+async function allowed(req, body) {
+  const code = process.env.ACCESS_CODE;
+  if (code && typeof body.code === "string" && body.code.length === code.length && body.code === code) return "code";
+  if (storageReady()) {
+    const user = await currentUser(req);
+    if (user) return user.id;
+    if (!code) throw new HttpError(401, "Sign in to use the AI question writer.");
   }
+  if (code) throw new HttpError(401, "Wrong access code. Ask the site owner for it.");
+  return "open";
+}
+
+export default route(async (req, res) => {
+  if (req.method !== "POST") throw new HttpError(405, "Use POST.");
+  checkWrite(req);
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new HttpError(503, "AI is not set up on this site. Use the free question maker.");
+  const body = await readJson(req);
+  const who = await allowed(req, body);
+  if (storageReady()) await rateLimit("ai", who === "open" || who === "code" ? clientIp(req) : who, 40, 3600);
 
   const n = Math.max(1, Math.min(20, parseInt(body.n, 10) || 10));
   const title = String(body.title || "study notes").slice(0, 120);
@@ -52,10 +65,17 @@ export default async function handler(req, res) {
     if (!r.ok) return res.status(502).json({ error: `The AI service returned an error (${r.status}).` });
     const data = await r.json();
     const out = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
-    const m = out.match(/\{[\s\S]*\}/);
-    if (!m) return res.status(502).json({ error: "The AI answer could not be read. Try again." });
-    return res.status(200).json(JSON.parse(m[0]));
-  } catch (e) {
+    const from = out.indexOf("{");
+    const to = out.lastIndexOf("}");
+    if (from < 0 || to <= from) return res.status(502).json({ error: "The AI answer could not be read. Try again." });
+    let parsed;
+    try {
+      parsed = JSON.parse(out.slice(from, to + 1));
+    } catch {
+      return res.status(502).json({ error: "The AI answer could not be read. Try again." });
+    }
+    return res.status(200).json(parsed);
+  } catch {
     return res.status(502).json({ error: "Couldn't reach the AI service. Try again." });
   }
-}
+});
