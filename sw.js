@@ -1,5 +1,5 @@
 // Offline support: the app page is fetched fresh when online and served from cache when offline.
-const CACHE = "thelearner-v15";
+const CACHE = "thelearner-v16";
 const CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/favicon.svg"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
@@ -17,6 +17,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.pathname.startsWith("/api/")) return;                       // AI calls always go to the network
+  if (url.hostname.endsWith("wikipedia.org")) return;                  // topic search always goes to the network
   const isPage = req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html");
   if (isPage) {
     e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put("/", copy)); return r; })
