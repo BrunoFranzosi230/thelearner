@@ -1,0 +1,16 @@
+{
+  "name": "TheLearner",
+  "short_name": "TheLearner",
+  "description": "Revision that adapts to you: practise what you don't know yet, with hints from your own notes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f2ff",
+  "theme_color": "#6c47ff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

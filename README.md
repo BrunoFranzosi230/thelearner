@@ -1,0 +1,81 @@
+# TheLearner
+
+A revision site that adapts to the student:
+
+- **Spaced repetition.** Missed questions come back within a few turns. Known ones come back after 1, 3, 7, 16 and 35 days, capped so everything is reviewed again before the exam date.
+- **Panorama hints.** A wrong answer is never revealed. The wrong option is crossed out and the page shows the bigger picture:
+  - the matching passage from the student's own uploaded notes, with the key word blanked out;
+  - related facts from the same topic;
+  - a stronger hint on each further miss.
+- **Finnish-style habits.** These include:
+  - "I knew it / I guessed" self-assessment;
+  - 20-question sessions with a break and a short reflection;
+  - questions interleaved across topics;
+  - an exam-date plan with a daily target.
+- **Learn from any file.** Upload PDF, Word (.docx), PowerPoint (.pptx) or text files. The built-in question maker is free and runs in the browser. An optional AI mode writes better questions and can also use pictures.
+- **Works with any files.** Nothing is built in: every study set comes from a file the student uploads. A question list (options numbered i–iv or a–d) is read as real questions. Answers marked with * or "Answer: B" are used as they are; if the file has no answer key, the student confirms each answer against their notes the first time, and from then on it is marked automatically.
+- **App layout.** Home, Sets, Study and Progress tabs (bottom bar on phones, side rail on computers), a page per study set with a Start button, full-screen study mode with a bottom answer sheet, and an original mascot.
+
+- **Mock exams.** Timed, mixed-topic tests with no hints. The report shows the score, results by topic, comparison with the last attempt and the questions to review. Missed questions return first in practice. Scores are practice estimates, not official grades.
+- **What to do next.** A card lists missed questions, due reviews and new ones, names the weakest topic and offers to focus on it.
+- **Mastery stages.** Each topic shows Not started, Introduced, Developing, Proficient, Advanced or Needs revision, with the number of answers behind it.
+- **Mix-ups to watch.** Options chosen wrongly more than once, so patterns are easy to spot. The right answer is not revealed.
+- **Study time per day.** The daily target fits the time available, and the plan puts due and weak questions first when time is short.
+- **Readiness over time.** A small chart of exam readiness across practice days.
+
+- **Written answers.** Choose Choices, Mix or Typing under each question. In Mix, questions you have already seen are answered by typing from memory. Small typos are accepted, near misses get one spelling retry, and wrong answers get the panorama hint instead of the answer.
+- **Game feel.** Bright chunky cards, XP and levels, combos for answers in a row, confetti on level-ups and finished sessions, and sound effects with a mute button in the top corner. Nothing is ever taken away for a wrong answer.
+- **English or Portuguese.** The EN | PT switch in the top corner changes the whole interface. Phones set to Portuguese open in Portuguese. Questions stay in the language of the uploaded material.
+
+Everything is stored in the student's browser. There are no accounts. Use **Download backup / Restore backup** to move progress between devices.
+
+## On a phone
+
+Open the Vercel link in Safari (iPhone) or Chrome (Android).
+
+- **iPhone:** tap Share, then **Add to Home Screen**.
+- **Android:** tap **Install app** in the Progress section, or use the browser menu and choose **Add to Home screen**.
+
+It then opens full-screen like an app and keeps working offline. Notes can be uploaded from Files, Google Drive or iCloud.
+
+## Deploy to Vercel (free)
+
+**Option A: no command line**
+
+1. Create a free account at github.com and make a new repository, for example `thelearner`.
+2. Upload every file in this folder to the repository, keeping the `api` folder.
+3. Go to vercel.com and sign in with GitHub. Click **Add New → Project**, pick the repository, then click **Deploy**. There's nothing to configure.
+4. Vercel gives you a link like `thelearner.vercel.app`. Share the link with whoever is studying.
+
+**Option B: command line**
+
+```
+npm i -g vercel
+cd thelearner
+vercel --prod
+```
+
+## Optional: AI-written questions
+
+Without this, the site uses the free question maker (gap-fill questions built from your notes). Nothing is ever charged.
+
+To turn on AI questions:
+
+1. Get an API key at console.anthropic.com. This is pay-per-use API billing, separate from a Claude.ai subscription. Writing 40 questions from a lecture typically costs a few cents with the default model.
+2. In Vercel, open **Project → Settings → Environment Variables** and add:
+   - `ANTHROPIC_API_KEY` = your key
+   - `ACCESS_CODE` = any password you choose. Recommended, so strangers who find the link can't spend your credit. Share this code only with the people who should use AI mode.
+   - `ANTHROPIC_MODEL` (optional) = a different model name if you want one.
+3. Redeploy (**Deployments → ⋯ → Redeploy**). The upload box will show a "Write the questions with AI" option.
+
+## Files
+
+- `index.html`: the whole app.
+- `api/status.js`: tells the page whether AI is switched on.
+- `api/generate.js`: optional AI question writer (only used when a key is set).
+- `manifest.webmanifest`, `sw.js`: let it install on a phone home screen and work offline.
+- `icons/`, `favicon.svg`: the app icon (`icons/icon.svg` is the editable master).
+
+## Privacy
+
+No course material is included in this repository. Study sets are made in each student's browser from the files they upload, and nothing is sent to a server unless the optional AI mode is switched on.
