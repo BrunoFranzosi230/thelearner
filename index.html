@@ -88,7 +88,23 @@ h1 span{color:var(--accent)}
 .boxpips{display:inline-flex;gap:3px;align-items:center}
 .boxpips i{width:12px;height:8px;border-radius:3px;background:var(--line)}
 .boxpips i.on{background:var(--gold)}
-.qtext{font-family:var(--display);font-weight:700;font-size:clamp(21px,2.6vw,28px);line-height:1.25;margin:0;text-wrap:pretty}
+.qtext{font-family:var(--display);font-weight:700;font-size:clamp(21px,2.6vw,28px);line-height:1.25;margin:0;text-wrap:pretty;white-space:pre-line}
+.qtext.long{font-size:clamp(17px,2vw,21px);line-height:1.4}
+.ctx{border:2px solid var(--line);border-radius:14px;background:var(--card);padding:10px 14px}
+.ctx summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.ctx div{white-space:pre-line;max-height:45vh;overflow:auto;margin-top:8px;line-height:1.55;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.two{grid-template-columns:1fr}}
+.drop.small{padding:14px 10px}
+.drop.small b{font-size:15px}
+.drop.done{border-style:solid;border-color:var(--good)}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);vertical-align:middle;margin-left:6px}
+.setshead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.setcard .pick{display:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);flex:none;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#fff}
+.sets.selecting .setcard .pick{display:inline-flex}
+.sets.selecting .setcard.sel{border-color:var(--bad);box-shadow:0 5px 0 var(--bad)}
+.sets.selecting .setcard.sel .pick{background:var(--bad);border-color:var(--bad)}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px}
 .mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .seg{display:inline-flex;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:3px;gap:2px}
 .seg button{font:inherit;font-size:13px;font-weight:800;border:0;background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;min-height:32px}
@@ -155,7 +171,7 @@ aside{display:flex;flex-direction:column;gap:20px;min-width:0}
 .panel h2{font-family:var(--display);font-size:18px;font-weight:800;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .panel h2 small{font-family:var(--body);font-weight:600;font-size:13px;color:var(--muted)}
 .gen{border-color:var(--accent);box-shadow:0 5px 0 var(--accent-soft)}
-select,textarea,input[type=text],input[type=date],input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 10px;width:100%}
+select,textarea,input[type=text],input[type=number],input[type=date],input[type=password]{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 10px;width:100%}
 textarea{min-height:120px;font-family:var(--mono);font-size:13px;resize:vertical}
 .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
@@ -234,7 +250,7 @@ pre.fmt{font-family:var(--mono);font-size:12px;background:var(--bg);border-radiu
   .touch-only{display:inline}
   .btn{min-height:46px}
   .btn.small{min-height:40px}
-  textarea,input[type=text],input[type=password],input[type=date],select{font-size:16px}
+  textarea,input[type=text],input[type=number],input[type=password],input[type=date],select{font-size:16px}
 }
 .qfig{margin:0;display:flex;flex-direction:column;gap:6px}
 .zoom{display:block;width:100%;padding:6px;border:2px solid var(--line);border-radius:16px;background:#fff;cursor:zoom-in;overflow:hidden;text-align:center}
@@ -447,7 +463,20 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
 
     <!-- SETS -->
     <section class="view" id="vSets" data-view="sets" hidden>
-      <h1 class="vtitle">Your study sets</h1>
+      <div class="setshead"><h1 class="vtitle">Your study sets</h1><button class="btn ghost small" id="selMode" hidden>Select to delete</button></div>
+      <div class="card selbar" id="selBar" hidden>
+        <span class="status" id="selInfo"></span>
+        <span class="row" style="gap:8px">
+          <button class="btn ghost small" id="selAll">Select all</button>
+          <button class="btn danger small" id="selDel" disabled>Delete</button>
+          <button class="btn ghost small" id="selCancel">Cancel</button>
+        </span>
+        <div class="row" id="selConfirm" hidden style="width:100%;gap:8px">
+          <span class="status" id="selAsk"></span>
+          <button class="btn danger small" id="selYes">Yes, delete</button>
+          <button class="btn ghost small" id="selNo">Keep them</button>
+        </div>
+      </div>
       <div class="sets" id="setList"></div>
       <select id="deckSel" aria-label="Question list" hidden></select>
       <section class="card panel gen" id="files">
@@ -491,8 +520,37 @@ lysosomes</pre>
           </div>
         </details>
       </section>
+      <section class="card panel gen" id="provaCard">
+        <h2>Practise a past exam <span class="tag">New</span></h2>
+        <p class="hint">For public service exams and other tests: upload the exam paper and its answer key. You practise every question, and you can sit the whole exam against the clock, like on the day. Works with A to E questions and with true or false items (Certo/Errado).</p>
+        <div class="two">
+          <label class="drop small" id="provaDrop" for="provaFile">
+            <b>1. Exam paper</b>
+            <span id="provaPaperInfo">.pdf .docx .txt</span>
+            <input type="file" id="provaFile" hidden accept=".pdf,.docx,.txt,.md,application/pdf,text/plain">
+          </label>
+          <label class="drop small" id="gabDrop" for="gabFile">
+            <b>2. Answer key</b>
+            <span id="provaKeyInfo">.pdf .docx .txt · skip it if the key is at the end of the exam file</span>
+            <input type="file" id="gabFile" hidden accept=".pdf,.docx,.txt,.md,application/pdf,text/plain">
+          </label>
+        </div>
+        <details id="gabPasteBox">
+          <summary>Or paste the answer key</summary>
+          <p class="hint" style="margin:8px 0">Any common layout works, for example <b>1-C 2-A 3-E</b> or one answer per line. Use <b>X</b> for a cancelled question. For true or false exams, <b>C</b> means Certo and <b>E</b> means Errado.</p>
+          <textarea id="gabText" placeholder="1-C 2-A 3-E 4-X"></textarea>
+        </details>
+        <div id="provaOpts" hidden style="display:flex;flex-direction:column;gap:10px">
+          <label class="field">Exam name<input type="text" id="provaName"></label>
+          <label class="field">Time for the whole exam (minutes)<input type="number" id="provaMin" min="10" max="600" step="10" value="240"></label>
+          <label class="check"><input type="checkbox" id="provaPen"><span>A wrong answer cancels a right one (the Cebraspe rule)</span></label>
+          <button class="btn primary" id="provaBtn">Create the exam set</button>
+        </div>
+        <span class="status" id="provaMsg"></span>
+      </section>
     </section>
 
+    <!-- (exam card is inside the sets view, see below) -->
     <!-- ONE SET -->
     <section class="view" id="vSet" data-view="set" hidden>
       <div class="vhead"><button class="iconbtn" data-go="sets" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 class="vtitle" id="setTitle"></h1></div>
@@ -521,6 +579,16 @@ lysosomes</pre>
           <span><i style="background:var(--b0)"></i>Missed</span>
           <span><i style="background:var(--new)"></i>Not seen</span>
         </div>
+      </section>
+      <section class="card panel" id="fullBox" hidden>
+        <h2>Sit the whole exam</h2>
+        <p class="hint" id="fullInfo"></p>
+        <div class="row" style="align-items:flex-end">
+          <label class="field" style="width:auto">Time (minutes)<input type="number" id="fullMin" min="10" max="600" step="10" style="width:120px"></label>
+          <label class="check"><input type="checkbox" id="fullPen"><span>A wrong answer cancels a right one</span></label>
+        </div>
+        <div class="row"><button class="btn primary" id="fullStart">Start the exam</button></div>
+        <span class="hint" id="fullLast"></span>
       </section>
       <section class="card panel" id="mockBox">
         <h2>Mock exam</h2>
@@ -552,6 +620,7 @@ lysosomes</pre>
           <span class="topic" id="qTopic"></span>
           <span class="row" style="gap:8px"><span class="boxpips" id="qPips" aria-hidden="true"></span><span id="qWhy"></span></span>
         </div>
+        <details class="ctx" id="qCtx" hidden open><summary>Supporting text</summary><div id="qCtxT"></div></details>
         <p class="qtext" id="qText"></p>
         <figure class="qfig" id="qFig" hidden><button type="button" class="zoom" id="qZoom" aria-label="Open the diagram full screen"><span class="figwrap"><img id="qImg" alt=""><span class="mark" id="qMark" hidden></span></span></button><figcaption class="hint" id="qFigCap">Tap the diagram to zoom in.</figcaption></figure>
         <div class="typebox" id="typeBox" hidden>
@@ -607,10 +676,11 @@ lysosomes</pre>
       <div id="exRun" style="display:flex;flex-direction:column;gap:16px">
         <div class="exhead"><span class="topic" id="exMeta"></span><span class="timer" id="exTimer" aria-live="off"></span></div>
         <p class="hint" style="margin:0">Mock exam: no hints until the end. Pick your best answer and move on.</p>
+        <details class="ctx" id="exCtx" hidden open><summary>Supporting text</summary><div id="exCtxT"></div></details>
         <p class="qtext" id="exText"></p>
         <figure class="qfig" id="exFig" hidden><span class="zoom" style="cursor:default"><span class="figwrap"><img id="exImg" alt=""><span class="mark" id="exMark" hidden></span></span></span></figure>
         <div class="opts" id="exOpts"></div>
-        <div class="row" style="justify-content:space-between"><span class="hint" id="exProgress"></span><button class="btn ghost small" id="exEnd">End exam now</button></div>
+        <div class="row" style="justify-content:space-between"><span class="hint" id="exProgress"></span><span class="row" style="gap:8px"><button class="btn ghost small" id="exSkip" hidden>Leave blank</button><button class="btn ghost small" id="exEnd">End exam now</button></span></div>
       </div>
       <div id="exReport" hidden style="display:flex;flex-direction:column;gap:16px"></div>
       </div>
@@ -651,7 +721,7 @@ lysosomes</pre>
 
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="viewer" id="viewer" hidden role="dialog" aria-label="Diagram"><button class="btn primary small" id="viewerClose">Close</button><div class="viewer-scroll"><span class="figwrap big"><img id="viewerImg" alt=""><span class="mark" id="viewerMark" hidden></span></span></div></div>
-<script id="ptData" type="application/json">{"Practise what you don't know yet. When you slip, you get the bigger picture and find the answer yourself.": "Pratique o que você ainda não sabe. Quando errar, você vê o panorama e encontra a resposta sozinho.", "Exam ready": "Preparo", "Mastered": "Dominadas", "Learning": "Aprendendo", "Not seen": "Novas", "Practise": "Praticar", "Upload notes": "Enviar anotações", "Exam plan": "Plano de prova", "Topics": "Tópicos", "Lists": "Listas", "Progress": "Progresso", "What to do next": "O que fazer agora", "Mock exam": "Simulado", "Mock exam: no hints until the end. Pick your best answer and move on.": "Simulado: sem dicas até o fim. Escolha sua melhor resposta e siga em frente.", "End exam now": "Encerrar simulado", "Start by uploading your notes": "Comece enviando suas anotações", "Add lecture slides, notes, a question bank or a diagrams worksheet. TheLearner turns them into practice questions, keeps asking the ones you find hard, and when you slip it shows you the bigger picture instead of the answer.": "Envie slides de aula, anotações, um banco de questões ou uma folha de diagramas. O TheLearner transforma tudo em questões de prática, repete as que você acha difíceis e, quando você erra, mostra o panorama em vez da resposta.", "Works with .pdf, .docx, .pptx and .txt files. Everything stays on this device.": "Funciona com arquivos .pdf, .docx, .pptx e .txt. Tudo fica neste aparelho.", "Tap the diagram to zoom in.": "Toque no diagrama para ampliar.", "Answer for the box highlighted in orange. Tap the diagram to zoom in.": "Responda pela caixa destacada em laranja. Toque no diagrama para ampliar.", "This answer key entry was filled in from course knowledge. If your notes disagree, use \"Answer key wrong?\" after you finish this question.": "Esta resposta do gabarito foi preenchida com base no conteúdo do curso. Se suas anotações disserem outra coisa, use \"Gabarito errado?\" ao terminar esta questão.", "Answer key wrong?": "Gabarito errado?", "I guessed": "Chutei", "I knew it": "Eu sabia", "Next question": "Próxima questão", "Keys:": "Teclas:", "to answer,": "para responder,", "to continue.": "para continuar.", "Session done. Time for a break.": "Sessão concluída. Hora de uma pausa.", "Right first time": "Certas de primeira", "Found with the panorama": "Achadas com o panorama", "Answered today": "Respondidas hoje", "Step away for 5–10 minutes. Short breaks between focused blocks help new memories settle, which is why Finnish schools give pupils a break after every lesson.": "Afaste-se por 5–10 minutos. Pausas curtas entre blocos de foco ajudam a fixar as novas memórias. Por isso as escolas finlandesas dão um intervalo depois de cada aula.", "Before you go: in your own words, what's one thing that clicked this session?": "Antes de sair: com suas palavras, o que fez sentido nesta sessão?", "Start next session": "Começar próxima sessão", "Exam date": "Data da prova", "of this list is secure in memory": "desta lista está firme na memória", "Set your exam date to get a daily target.": "Defina a data da prova para receber uma meta diária.", "Study time per day": "Tempo de estudo por dia", "10 minutes": "10 minutos", "20 minutes": "20 minutos", "30 minutes": "30 minutos", "45 minutes": "45 minutos", "1 hour": "1 hora", "1 hour 30": "1 hora e 30", "Timed, mixed topics, no hints. You get a report and the questions you missed come back in practice.": "Com tempo, tópicos misturados e sem dicas. Você recebe um relatório, e as questões que errou voltam na prática.", "20 questions · 20 min": "20 questões · 20 min", "40 questions · 40 min": "40 questões · 40 min", "60 questions · 60 min": "60 questões · 60 min", "Start": "Começar", "Learn from your files": "Aprenda com seus arquivos", "Upload notes, slides or PDFs. They become practice questions, and they power the panorama hints for every question.": "Envie anotações, slides ou PDFs. Eles viram questões de prática e alimentam as dicas de panorama de todas as questões.", "Drop files here": "Solte os arquivos aqui", "Tap to choose files": "Toque para escolher arquivos", ".pdf .docx .pptx .txt · from your phone, Drive or iCloud": ".pdf .docx .pptx .txt · do celular, Drive ou iCloud", "New list name": "Nome da nova lista", "How many questions": "Quantas questões", "Write the questions with AI (better quality, can also use pictures)": "Escrever as questões com IA (mais qualidade, também usa imagens)", "Access code": "Código de acesso", "Make questions": "Criar questões", "Stop": "Parar", "Paste a list that already has answers": "Colar uma lista que já tem respostas", "Put a": "Coloque um", "in front of the correct option, start a topic with": "antes da opção correta, comece um tópico com", ", and leave a blank line between questions.": "e deixe uma linha em branco entre as questões.", "Add list": "Adicionar lista", "All": "Todos", "Weakest 3": "3 mais fracos", "None": "Nenhum", "Secure": "Firme", "Missed": "Errada", "Question list": "Lista de questões", "Your progress": "Seu progresso", "Exam readiness over time": "Preparo para a prova ao longo do tempo", "Mix-ups to watch": "Confusões para observar", "Options you chose that weren't right. If one keeps appearing, compare it with similar terms in your notes.": "Opções que você escolheu e não estavam certas. Se uma aparecer sempre, compare-a com termos parecidos nas suas anotações.", "Saved on this device. Use a backup to move it to another phone or computer.": "Salvo neste aparelho. Use um backup para levar a outro celular ou computador.", "Put TheLearner on your home screen so it opens like an app, even offline.": "Coloque o TheLearner na tela inicial para abrir como um app, até sem internet.", "Install app": "Instalar app", "Download backup": "Baixar backup", "Restore backup": "Restaurar backup", "Reset this list": "Zerar esta lista", "Delete this list": "Excluir esta lista", "Clear all progress for this list?": "Apagar todo o progresso desta lista?", "Clear": "Apagar", "Keep": "Manter", "Close": "Fechar", "Sections": "Seções", "Open the diagram full screen": "Abrir o diagrama em tela cheia", "e.g. Diffusion needs no energy; active transport goes against the gradient and uses ATP.": "ex.: A difusão não gasta energia; o transporte ativo vai contra o gradiente e usa ATP.", "List name": "Nome da lista", "Paste questions here": "Cole as questões aqui", "Exam readiness by day": "Preparo para a prova por dia", "Diagram": "Diagrama", "Revision that adapts to you: upload your notes, practise questions, and get a panorama that guides you to the answer.": "Revisão que se adapta a você: envie suas anotações, pratique questões e receba um panorama que guia até a resposta.", "This browser's storage is full. Download a backup, then delete an old list.": "O armazenamento deste navegador está cheio. Baixe um backup e depois exclua uma lista antiga.", "Not this one. Here's the bigger picture.": "Não é essa. Veja o panorama.", "Still not it. Look closer.": "Ainda não. Olhe com mais atenção.", "Nearly there.": "Quase lá.", "From your notes": "Das suas anotações", "How it connects": "Como se conecta", "Think about it": "Pense nisso", "The key idea": "A ideia principal", "Last clue": "Última pista", "The answer starts with “{l}” and is {n} words long.": "A resposta começa com “{l}” e tem {n} palavras.", "The answer starts with “{l}” and is {n} letters long.": "A resposta começa com “{l}” e tem {n} letras.", "Re-read the question slowly and rule out the options that belong to a different system or process. Then choose again.": "Releia a questão com calma e descarte as opções que pertencem a outro sistema ou processo. Depois escolha de novo.", "Tip: upload your lecture notes or slides and these hints will quote them directly.": "Dica: envie suas anotações ou slides e estas dicas vão citá-los diretamente.", "Tick at least one topic to start practising.": "Marque pelo menos um tópico para começar a praticar.", "Diagram: {t}, with label {n} highlighted": "Diagrama: {t}, com o rótulo {n} destacado", "Diagram: {t}": "Diagrama: {t}", "New": "Nova", "Coming back to one you missed": "Voltando a uma que você errou", "Due for review": "Hora de revisar", "Extra practice": "Prática extra", "Why": "Por quê", "Answer key updated for this question.": "Gabarito atualizado para esta questão.", "Correct. How sure were you?": "Certo. Qual era sua certeza?", "You found it. This one will come back soon so it sticks.": "Você encontrou. Ela vai voltar em breve para fixar.", "Not this one. Read the panorama, then choose again.": "Não é essa. Leia o panorama e escolha de novo.", "Session {s} · question {n} of {t}": "Sessão {s} · questão {n} de {t}", "The topic that needed the most help this session was {t}. It will come up more next time.": "O tópico que mais precisou de ajuda nesta sessão foi {t}. Ele vai aparecer mais na próxima vez.", "No slips this session. The next one will reach further back into older questions.": "Nenhum erro nesta sessão. A próxima vai buscar questões mais antigas.", "Tap the option your notes say is correct.": "Toque na opção que suas anotações dizem ser a correta.", "Not started": "Não iniciado", "Introduced": "Introduzido", "Needs revision": "Precisa revisar", "Developing": "Em desenvolvimento", "Proficient": "Proficiente", "Advanced": "Avançado", "{n} questions you missed": "{n} questões que você errou", "{n} question you missed": "{n} questão que você errou", "{n} reviews due": "{n} revisões pendentes", "{n} review due": "{n} revisão pendente", "{n} new": "{n} novas", "{n} new one": "{n} nova", "Ready for you: {list}.": "Para você: {list}.", "Everything is up to date. Extra practice now strengthens what you know.": "Tudo em dia. Praticar mais agora reforça o que você já sabe.", "Weakest area: {t} ({s}).": "Ponto mais fraco: {t} ({s}).", "About {n} minutes of practice left today.": "Faltam cerca de {n} minutos de prática hoje.", "You've done today's practice. A break is a good next step.": "Você fez a prática de hoje. Uma pausa é um bom próximo passo.", "Practise all topics": "Praticar todos os tópicos", "Focus on {t}": "Focar em {t}", "Start practising": "Começar a praticar", "chosen wrongly {c}× in {t}": "escolhida errado {c}× em {t}", "Your progress line appears after your second day of practice.": "Sua linha de progresso aparece depois do seu segundo dia de prática.", "{p}% today, up {d} points over {n} days of practice.": "{p}% hoje, subiu {d} pontos em {n} dias de prática.", "{p}% today, down {d} points over {n} days of practice.": "{p}% hoje, caiu {d} pontos em {n} dias de prática.", "Last mock exam: {p}% on {d}.": "Último simulado: {p}% em {d}.", "Previous: {p}%.": "Anterior: {p}%.", "{t} left": "faltam {t}", "Question {n} of {t}": "Questão {n} de {t}", "{n} answered": "{n} respondidas", "Time's up. Here's how it went.": "O tempo acabou. Veja como foi.", "Mock exam finished": "Simulado concluído", "{r} of {t} right": "{r} de {t} certas", "last time {p}%": "da última vez {p}%", "This is a practice estimate from your own question list, not an official grade.": "Esta é uma estimativa de prática com a sua lista de questões, não uma nota oficial.", "Topic": "Tópico", "Right": "Certas", "To review ({n})": "Para revisar ({n})", "You chose: {o}": "Você escolheu: {o}", "Not answered": "Não respondida", "These come back first in practice, with the panorama to guide you to the answer.": "Elas voltam primeiro na prática, com o panorama para guiar você até a resposta.", "Every question right. Next time, try a longer exam.": "Todas certas. Na próxima, tente um simulado mais longo.", "Next step: focus on {t}.": "Próximo passo: focar em {t}.", "No weak topics stood out. Keep up regular reviews.": "Nenhum tópico fraco se destacou. Continue com revisões regulares.", "Practise these topics": "Praticar estes tópicos", "Practise this topic": "Praticar este tópico", "Back to practice": "Voltar à prática", "Your exam date has passed. Set a new one if you have another exam.": "A data da prova já passou. Defina uma nova se tiver outra prova.", "Exam today. Keep it light: a short review, then rest.": "Prova hoje. Vá com calma: uma revisão curta e depois descanse.", "{n} days to go.": "Faltam {n} dias.", "{n} day to go.": "Falta {n} dia.", "Today: {d} of {t} questions.": "Hoje: {d} de {t} questões.", "Target met, well done. Stopping here is fine.": "Meta cumprida, muito bem. Pode parar por aqui.", "Covering everything would take about {n} a day, so your time goes to due and weak questions first.": "Cobrir tudo exigiria cerca de {n} por dia, então seu tempo vai primeiro para as questões pendentes e mais fracas.", "Today: {d} of {t} questions for your {m} minutes. Set your exam date for a plan that fits it.": "Hoje: {d} de {t} questões para seus {m} minutos. Defina a data da prova para um plano sob medida.", "{p}% readiness, based on {n} answers": "{p}% de preparo, com base em {n} respostas", "{p}% readiness, based on {n} answer": "{p}% de preparo, com base em {n} resposta", "No answers yet": "Ainda sem respostas", "{n} in rotation": "{n} em rodízio", "Backup downloaded. Open it with Restore on the other device.": "Backup baixado. Abra com Restaurar no outro aparelho.", "Progress restored.": "Progresso restaurado.", "That file isn't a TheLearner backup.": "Esse arquivo não é um backup do TheLearner.", "No questions found. Mark each correct option with * and leave a blank line between questions.": "Nenhuma questão encontrada. Marque cada opção correta com * e deixe uma linha em branco entre as questões.", "My list": "Minha lista", "Added {n} questions.": "{n} questões adicionadas.", "Skipped {n} with no correct answer marked.": "{n} ignoradas por não terem resposta marcada.", "Save this as .docx, .pptx or PDF first.": "Salve primeiro como .docx, .pptx ou PDF.", "This file type can't be read.": "Este tipo de arquivo não pode ser lido.", "Notes": "Anotações", "Fill the gap:": "Complete a lacuna:", "{n} sections": "{n} seções", "Remove from library": "Remover da biblioteca", "Remove {f}": "Remover {f}", "not read": "não lido", "Reading…": "Lendo…", "No readable text found.": "Nenhum texto legível encontrado.", "Couldn't load the file reader. Check your connection.": "Não foi possível carregar o leitor de arquivos. Verifique sua conexão.", "Couldn't read this file.": "Não foi possível ler este arquivo.", "Added to your library. Panorama hints will now quote these files.": "Adicionados à sua biblioteca. As dicas de panorama agora vão citar estes arquivos.", "Added to your library. Panorama hints will now quote this file.": "Adicionado à sua biblioteca. As dicas de panorama agora vão citar este arquivo.", "Pictures and scanned pages need the AI option to become questions.": "Imagens e páginas escaneadas precisam da opção de IA para virar questões.", "(Too big to keep after closing the page.)": "(Grande demais para guardar depois de fechar a página.)", "My notes": "Minhas anotações", "{n} questions from your question bank, with the answer key": "{n} questões do seu banco de questões, com o gabarito", "{n} questions on {d} diagrams, with the box to label highlighted": "{n} questões sobre {d} diagramas, com a caixa a identificar destacada", "{n} questions on {d} diagram, with the box to label highlighted": "{n} questões sobre {d} diagrama, com a caixa a identificar destacada", "Recognised your course material: {list}. You're practising them now.": "Material do curso reconhecido: {list}. Você já está praticando.", " and ": " e ", "Couldn't find enough facts to turn into questions. Try a file with more full sentences, or use a list with answers.": "Não encontrei fatos suficientes para criar questões. Tente um arquivo com mais frases completas ou use uma lista com respostas.", "{n} gap-fill questions made from your files. You're practising them now.": "{n} questões de completar criadas a partir dos seus arquivos. Você já está praticando.", "{n} gap-fill questions made from your file. You're practising them now.": "{n} questões de completar criadas a partir do seu arquivo. Você já está praticando.", "There isn't enough in these files to write questions from.": "Não há conteúdo suficiente nestes arquivos para criar questões.", "Writing questions… {n} so far": "Criando questões… {n} até agora", "No questions came back. Try again, or switch off the AI option to use the free question maker.": "Nenhuma questão voltou. Tente de novo ou desligue a opção de IA para usar o criador gratuito.", "{n} questions ready in “{name}”.": "{n} questões prontas em “{name}”.", "Stopped early; the questions so far are kept.": "Interrompido; as questões criadas até agora foram mantidas.", "You're practising them now.": "Você já está praticando.", "To use it like an app: tap the Share button in Safari, then “Add to Home Screen”.": "Para usar como app: toque em Compartilhar no Safari e depois em “Adicionar à Tela de Início”.", "Language": "Idioma", "Sound": "Som", "Sound on": "Som ligado", "Sound off": "Som desligado", "Answer mode": "Modo de resposta", "Type your answer": "Digite sua resposta", "Check": "Verificar", "Write it from memory. Small typos are fine.": "Escreva de memória. Pequenos erros de digitação são aceitos.", "Show the choices instead": "Mostrar as opções", "Answer by": "Responder com", "Choices": "Opções", "Mix": "Misto", "Typing": "Digitando", "XP earned": "XP ganho", "Level {n}!": "Nível {n}!", "Level {n}": "Nível {n}", "{n} XP": "{n} XP", "{n} in a row!": "{n} seguidas!", "You type the ones you already know; new ones are multiple choice.": "Você digita as que já conhece; as novas são de múltipla escolha.", "You type every answer that can be written.": "Você digita toda resposta que pode ser escrita.", "Pick from the options.": "Escolha entre as opções.", "Type an answer first.": "Digite uma resposta primeiro.", "Answer: {a}": "Resposta: {a}", "So close. Check the spelling and try again.": "Quase! Confira a ortografia e tente de novo.", "Correct! You wrote it from memory. How sure were you?": "Certo! Você escreveu de memória. Qual era sua certeza?", "That's not it. Read the panorama, then try again.": "Não é isso. Leia o panorama e tente de novo.", "Home": "Início", "Sets": "Conjuntos", "Study": "Estudar", "Main": "Principal", "Back": "Voltar", "Days in a row": "Dias seguidos", "{n} days in a row": "{n} dias seguidos", "Hi! Let's turn your notes into a game.": "Oi! Vamos transformar suas anotações em um jogo.", "Upload slides, notes, a question list or a diagrams worksheet. I'll make practice questions, keep asking the ones you find hard, and when you slip I'll show you the bigger picture instead of the answer.": "Envie slides, anotações, uma lista de questões ou uma folha de diagramas. Eu crio questões de prática, repito as que você acha difíceis e, quando você erra, mostro o panorama em vez da resposta.", "Today's goal": "Meta de hoje", "Continue studying": "Continuar estudando", "Your study sets": "Seus conjuntos de estudo", "Create a set from your files": "Crie um conjunto com seus arquivos", "Start studying": "Começar a estudar", "Continue": "Continuar", "Back home": "Voltar ao início", "This device": "Este aparelho", "Goal reached. Nice work!": "Meta alcançada. Muito bem!", "{n} questions to go": "Faltam {n} questões", "{m} of {n} mastered · {d} to review": "{m} de {n} dominadas · {d} para revisar", "No sets yet. Upload your notes below to make your first one.": "Ainda não há conjuntos. Envie suas anotações abaixo para criar o primeiro.", "{n} questions": "{n} questões", "{p}% mastered": "{p}% dominado", "Found {n} questions with their answers marked in your file.": "Encontrei {n} questões com as respostas marcadas no seu arquivo.", "Your set is ready!": "Seu conjunto está pronto!", "No, I was wrong": "Não, errei", "Yes, I was right": "Sim, acertei", "Your file has no answer key for this one. Check your notes: were you right?": "Seu arquivo não tem gabarito para esta. Confira suas anotações: você acertou?", "Then tap the right answer from your notes, so I can remember it.": "Então toque na resposta certa das suas anotações, para eu guardar.", "Saved as the answer. This one will come back soon so it sticks.": "Resposta salva. Esta vai voltar em breve para fixar.", "Answer a few questions in practice first, so I know the answers for the exam.": "Responda algumas questões na prática primeiro, para eu saber as respostas do simulado.", "Found {n} questions in your file. It has no answer key, so the first time you answer each one, check your notes and tell me if you were right. After that I mark it for you.": "Encontrei {n} questões no seu arquivo. Ele não tem gabarito, então na primeira vez que responder cada uma, confira suas anotações e me diga se acertou. Depois disso eu corrijo para você.", "Some questions in this set were made with an older version of the app and may look broken. Delete this set and upload the file again to fix it. Your other sets are fine.": "Algumas perguntas deste conjunto foram criadas com uma versão antiga do app e podem aparecer com erro. Exclua este conjunto e envie o arquivo de novo para corrigir. Seus outros conjuntos estão normais."}</script>
+<script id="ptData" type="application/json">{"Practise what you don't know yet. When you slip, you get the bigger picture and find the answer yourself.": "Pratique o que você ainda não sabe. Quando errar, você vê o panorama e encontra a resposta sozinho.", "Exam ready": "Preparo", "Mastered": "Dominadas", "Learning": "Aprendendo", "Not seen": "Novas", "Practise": "Praticar", "Upload notes": "Enviar anotações", "Exam plan": "Plano de prova", "Topics": "Tópicos", "Lists": "Listas", "Progress": "Progresso", "What to do next": "O que fazer agora", "Mock exam": "Simulado", "Mock exam: no hints until the end. Pick your best answer and move on.": "Simulado: sem dicas até o fim. Escolha sua melhor resposta e siga em frente.", "End exam now": "Encerrar simulado", "Start by uploading your notes": "Comece enviando suas anotações", "Add lecture slides, notes, a question bank or a diagrams worksheet. TheLearner turns them into practice questions, keeps asking the ones you find hard, and when you slip it shows you the bigger picture instead of the answer.": "Envie slides de aula, anotações, um banco de questões ou uma folha de diagramas. O TheLearner transforma tudo em questões de prática, repete as que você acha difíceis e, quando você erra, mostra o panorama em vez da resposta.", "Works with .pdf, .docx, .pptx and .txt files. Everything stays on this device.": "Funciona com arquivos .pdf, .docx, .pptx e .txt. Tudo fica neste aparelho.", "Tap the diagram to zoom in.": "Toque no diagrama para ampliar.", "Answer for the box highlighted in orange. Tap the diagram to zoom in.": "Responda pela caixa destacada em laranja. Toque no diagrama para ampliar.", "This answer key entry was filled in from course knowledge. If your notes disagree, use \"Answer key wrong?\" after you finish this question.": "Esta resposta do gabarito foi preenchida com base no conteúdo do curso. Se suas anotações disserem outra coisa, use \"Gabarito errado?\" ao terminar esta questão.", "Answer key wrong?": "Gabarito errado?", "I guessed": "Chutei", "I knew it": "Eu sabia", "Next question": "Próxima questão", "Keys:": "Teclas:", "to answer,": "para responder,", "to continue.": "para continuar.", "Session done. Time for a break.": "Sessão concluída. Hora de uma pausa.", "Right first time": "Certas de primeira", "Found with the panorama": "Achadas com o panorama", "Answered today": "Respondidas hoje", "Step away for 5–10 minutes. Short breaks between focused blocks help new memories settle, which is why Finnish schools give pupils a break after every lesson.": "Afaste-se por 5–10 minutos. Pausas curtas entre blocos de foco ajudam a fixar as novas memórias. Por isso as escolas finlandesas dão um intervalo depois de cada aula.", "Before you go: in your own words, what's one thing that clicked this session?": "Antes de sair: com suas palavras, o que fez sentido nesta sessão?", "Start next session": "Começar próxima sessão", "Exam date": "Data da prova", "of this list is secure in memory": "desta lista está firme na memória", "Set your exam date to get a daily target.": "Defina a data da prova para receber uma meta diária.", "Study time per day": "Tempo de estudo por dia", "10 minutes": "10 minutos", "20 minutes": "20 minutos", "30 minutes": "30 minutos", "45 minutes": "45 minutos", "1 hour": "1 hora", "1 hour 30": "1 hora e 30", "Timed, mixed topics, no hints. You get a report and the questions you missed come back in practice.": "Com tempo, tópicos misturados e sem dicas. Você recebe um relatório, e as questões que errou voltam na prática.", "20 questions · 20 min": "20 questões · 20 min", "40 questions · 40 min": "40 questões · 40 min", "60 questions · 60 min": "60 questões · 60 min", "Start": "Começar", "Learn from your files": "Aprenda com seus arquivos", "Upload notes, slides or PDFs. They become practice questions, and they power the panorama hints for every question.": "Envie anotações, slides ou PDFs. Eles viram questões de prática e alimentam as dicas de panorama de todas as questões.", "Drop files here": "Solte os arquivos aqui", "Tap to choose files": "Toque para escolher arquivos", ".pdf .docx .pptx .txt · from your phone, Drive or iCloud": ".pdf .docx .pptx .txt · do celular, Drive ou iCloud", "New list name": "Nome da nova lista", "How many questions": "Quantas questões", "Write the questions with AI (better quality, can also use pictures)": "Escrever as questões com IA (mais qualidade, também usa imagens)", "Access code": "Código de acesso", "Make questions": "Criar questões", "Stop": "Parar", "Paste a list that already has answers": "Colar uma lista que já tem respostas", "Put a": "Coloque um", "in front of the correct option, start a topic with": "antes da opção correta, comece um tópico com", ", and leave a blank line between questions.": "e deixe uma linha em branco entre as questões.", "Add list": "Adicionar lista", "All": "Todos", "Weakest 3": "3 mais fracos", "None": "Nenhum", "Secure": "Firme", "Missed": "Errada", "Question list": "Lista de questões", "Your progress": "Seu progresso", "Exam readiness over time": "Preparo para a prova ao longo do tempo", "Mix-ups to watch": "Confusões para observar", "Options you chose that weren't right. If one keeps appearing, compare it with similar terms in your notes.": "Opções que você escolheu e não estavam certas. Se uma aparecer sempre, compare-a com termos parecidos nas suas anotações.", "Saved on this device. Use a backup to move it to another phone or computer.": "Salvo neste aparelho. Use um backup para levar a outro celular ou computador.", "Put TheLearner on your home screen so it opens like an app, even offline.": "Coloque o TheLearner na tela inicial para abrir como um app, até sem internet.", "Install app": "Instalar app", "Download backup": "Baixar backup", "Restore backup": "Restaurar backup", "Reset this list": "Zerar esta lista", "Delete this list": "Excluir esta lista", "Clear all progress for this list?": "Apagar todo o progresso desta lista?", "Clear": "Apagar", "Keep": "Manter", "Close": "Fechar", "Sections": "Seções", "Open the diagram full screen": "Abrir o diagrama em tela cheia", "e.g. Diffusion needs no energy; active transport goes against the gradient and uses ATP.": "ex.: A difusão não gasta energia; o transporte ativo vai contra o gradiente e usa ATP.", "List name": "Nome da lista", "Paste questions here": "Cole as questões aqui", "Exam readiness by day": "Preparo para a prova por dia", "Diagram": "Diagrama", "Revision that adapts to you: upload your notes, practise questions, and get a panorama that guides you to the answer.": "Revisão que se adapta a você: envie suas anotações, pratique questões e receba um panorama que guia até a resposta.", "This browser's storage is full. Download a backup, then delete an old list.": "O armazenamento deste navegador está cheio. Baixe um backup e depois exclua uma lista antiga.", "Not this one. Here's the bigger picture.": "Não é essa. Veja o panorama.", "Still not it. Look closer.": "Ainda não. Olhe com mais atenção.", "Nearly there.": "Quase lá.", "From your notes": "Das suas anotações", "How it connects": "Como se conecta", "Think about it": "Pense nisso", "The key idea": "A ideia principal", "Last clue": "Última pista", "The answer starts with “{l}” and is {n} words long.": "A resposta começa com “{l}” e tem {n} palavras.", "The answer starts with “{l}” and is {n} letters long.": "A resposta começa com “{l}” e tem {n} letras.", "Re-read the question slowly and rule out the options that belong to a different system or process. Then choose again.": "Releia a questão com calma e descarte as opções que pertencem a outro sistema ou processo. Depois escolha de novo.", "Tip: upload your lecture notes or slides and these hints will quote them directly.": "Dica: envie suas anotações ou slides e estas dicas vão citá-los diretamente.", "Tick at least one topic to start practising.": "Marque pelo menos um tópico para começar a praticar.", "Diagram: {t}, with label {n} highlighted": "Diagrama: {t}, com o rótulo {n} destacado", "Diagram: {t}": "Diagrama: {t}", "New": "Novo", "Coming back to one you missed": "Voltando a uma que você errou", "Due for review": "Hora de revisar", "Extra practice": "Prática extra", "Why": "Por quê", "Answer key updated for this question.": "Gabarito atualizado para esta questão.", "Correct. How sure were you?": "Certo. Qual era sua certeza?", "You found it. This one will come back soon so it sticks.": "Você encontrou. Ela vai voltar em breve para fixar.", "Not this one. Read the panorama, then choose again.": "Não é essa. Leia o panorama e escolha de novo.", "Session {s} · question {n} of {t}": "Sessão {s} · questão {n} de {t}", "The topic that needed the most help this session was {t}. It will come up more next time.": "O tópico que mais precisou de ajuda nesta sessão foi {t}. Ele vai aparecer mais na próxima vez.", "No slips this session. The next one will reach further back into older questions.": "Nenhum erro nesta sessão. A próxima vai buscar questões mais antigas.", "Tap the option your notes say is correct.": "Toque na opção que suas anotações dizem ser a correta.", "Not started": "Não iniciado", "Introduced": "Introduzido", "Needs revision": "Precisa revisar", "Developing": "Em desenvolvimento", "Proficient": "Proficiente", "Advanced": "Avançado", "{n} questions you missed": "{n} questões que você errou", "{n} question you missed": "{n} questão que você errou", "{n} reviews due": "{n} revisões pendentes", "{n} review due": "{n} revisão pendente", "{n} new": "{n} novas", "{n} new one": "{n} nova", "Ready for you: {list}.": "Para você: {list}.", "Everything is up to date. Extra practice now strengthens what you know.": "Tudo em dia. Praticar mais agora reforça o que você já sabe.", "Weakest area: {t} ({s}).": "Ponto mais fraco: {t} ({s}).", "About {n} minutes of practice left today.": "Faltam cerca de {n} minutos de prática hoje.", "You've done today's practice. A break is a good next step.": "Você fez a prática de hoje. Uma pausa é um bom próximo passo.", "Practise all topics": "Praticar todos os tópicos", "Focus on {t}": "Focar em {t}", "Start practising": "Começar a praticar", "chosen wrongly {c}× in {t}": "escolhida errado {c}× em {t}", "Your progress line appears after your second day of practice.": "Sua linha de progresso aparece depois do seu segundo dia de prática.", "{p}% today, up {d} points over {n} days of practice.": "{p}% hoje, subiu {d} pontos em {n} dias de prática.", "{p}% today, down {d} points over {n} days of practice.": "{p}% hoje, caiu {d} pontos em {n} dias de prática.", "Last mock exam: {p}% on {d}.": "Último simulado: {p}% em {d}.", "Previous: {p}%.": "Anterior: {p}%.", "{t} left": "faltam {t}", "Question {n} of {t}": "Questão {n} de {t}", "{n} answered": "{n} respondidas", "Time's up. Here's how it went.": "O tempo acabou. Veja como foi.", "Mock exam finished": "Simulado concluído", "{r} of {t} right": "{r} de {t} certas", "last time {p}%": "da última vez {p}%", "This is a practice estimate from your own question list, not an official grade.": "Esta é uma estimativa de prática com a sua lista de questões, não uma nota oficial.", "Topic": "Tópico", "Right": "Certas", "To review ({n})": "Para revisar ({n})", "You chose: {o}": "Você escolheu: {o}", "Not answered": "Não respondida", "These come back first in practice, with the panorama to guide you to the answer.": "Elas voltam primeiro na prática, com o panorama para guiar você até a resposta.", "Every question right. Next time, try a longer exam.": "Todas certas. Na próxima, tente um simulado mais longo.", "Next step: focus on {t}.": "Próximo passo: focar em {t}.", "No weak topics stood out. Keep up regular reviews.": "Nenhum tópico fraco se destacou. Continue com revisões regulares.", "Practise these topics": "Praticar estes tópicos", "Practise this topic": "Praticar este tópico", "Back to practice": "Voltar à prática", "Your exam date has passed. Set a new one if you have another exam.": "A data da prova já passou. Defina uma nova se tiver outra prova.", "Exam today. Keep it light: a short review, then rest.": "Prova hoje. Vá com calma: uma revisão curta e depois descanse.", "{n} days to go.": "Faltam {n} dias.", "{n} day to go.": "Falta {n} dia.", "Today: {d} of {t} questions.": "Hoje: {d} de {t} questões.", "Target met, well done. Stopping here is fine.": "Meta cumprida, muito bem. Pode parar por aqui.", "Covering everything would take about {n} a day, so your time goes to due and weak questions first.": "Cobrir tudo exigiria cerca de {n} por dia, então seu tempo vai primeiro para as questões pendentes e mais fracas.", "Today: {d} of {t} questions for your {m} minutes. Set your exam date for a plan that fits it.": "Hoje: {d} de {t} questões para seus {m} minutos. Defina a data da prova para um plano sob medida.", "{p}% readiness, based on {n} answers": "{p}% de preparo, com base em {n} respostas", "{p}% readiness, based on {n} answer": "{p}% de preparo, com base em {n} resposta", "No answers yet": "Ainda sem respostas", "{n} in rotation": "{n} em rodízio", "Backup downloaded. Open it with Restore on the other device.": "Backup baixado. Abra com Restaurar no outro aparelho.", "Progress restored.": "Progresso restaurado.", "That file isn't a TheLearner backup.": "Esse arquivo não é um backup do TheLearner.", "No questions found. Mark each correct option with * and leave a blank line between questions.": "Nenhuma questão encontrada. Marque cada opção correta com * e deixe uma linha em branco entre as questões.", "My list": "Minha lista", "Added {n} questions.": "{n} questões adicionadas.", "Skipped {n} with no correct answer marked.": "{n} ignoradas por não terem resposta marcada.", "Save this as .docx, .pptx or PDF first.": "Salve primeiro como .docx, .pptx ou PDF.", "This file type can't be read.": "Este tipo de arquivo não pode ser lido.", "Notes": "Anotações", "Fill the gap:": "Complete a lacuna:", "{n} sections": "{n} seções", "Remove from library": "Remover da biblioteca", "Remove {f}": "Remover {f}", "not read": "não lido", "Reading…": "Lendo…", "No readable text found.": "Nenhum texto legível encontrado.", "Couldn't load the file reader. Check your connection.": "Não foi possível carregar o leitor de arquivos. Verifique sua conexão.", "Couldn't read this file.": "Não foi possível ler este arquivo.", "Added to your library. Panorama hints will now quote these files.": "Adicionados à sua biblioteca. As dicas de panorama agora vão citar estes arquivos.", "Added to your library. Panorama hints will now quote this file.": "Adicionado à sua biblioteca. As dicas de panorama agora vão citar este arquivo.", "Pictures and scanned pages need the AI option to become questions.": "Imagens e páginas escaneadas precisam da opção de IA para virar questões.", "(Too big to keep after closing the page.)": "(Grande demais para guardar depois de fechar a página.)", "My notes": "Minhas anotações", "{n} questions from your question bank, with the answer key": "{n} questões do seu banco de questões, com o gabarito", "{n} questions on {d} diagrams, with the box to label highlighted": "{n} questões sobre {d} diagramas, com a caixa a identificar destacada", "{n} questions on {d} diagram, with the box to label highlighted": "{n} questões sobre {d} diagrama, com a caixa a identificar destacada", "Recognised your course material: {list}. You're practising them now.": "Material do curso reconhecido: {list}. Você já está praticando.", " and ": " e ", "Couldn't find enough facts to turn into questions. Try a file with more full sentences, or use a list with answers.": "Não encontrei fatos suficientes para criar questões. Tente um arquivo com mais frases completas ou use uma lista com respostas.", "{n} gap-fill questions made from your files. You're practising them now.": "{n} questões de completar criadas a partir dos seus arquivos. Você já está praticando.", "{n} gap-fill questions made from your file. You're practising them now.": "{n} questões de completar criadas a partir do seu arquivo. Você já está praticando.", "There isn't enough in these files to write questions from.": "Não há conteúdo suficiente nestes arquivos para criar questões.", "Writing questions… {n} so far": "Criando questões… {n} até agora", "No questions came back. Try again, or switch off the AI option to use the free question maker.": "Nenhuma questão voltou. Tente de novo ou desligue a opção de IA para usar o criador gratuito.", "{n} questions ready in “{name}”.": "{n} questões prontas em “{name}”.", "Stopped early; the questions so far are kept.": "Interrompido; as questões criadas até agora foram mantidas.", "You're practising them now.": "Você já está praticando.", "To use it like an app: tap the Share button in Safari, then “Add to Home Screen”.": "Para usar como app: toque em Compartilhar no Safari e depois em “Adicionar à Tela de Início”.", "Language": "Idioma", "Sound": "Som", "Sound on": "Som ligado", "Sound off": "Som desligado", "Answer mode": "Modo de resposta", "Type your answer": "Digite sua resposta", "Check": "Verificar", "Write it from memory. Small typos are fine.": "Escreva de memória. Pequenos erros de digitação são aceitos.", "Show the choices instead": "Mostrar as opções", "Answer by": "Responder com", "Choices": "Opções", "Mix": "Misto", "Typing": "Digitando", "XP earned": "XP ganho", "Level {n}!": "Nível {n}!", "Level {n}": "Nível {n}", "{n} XP": "{n} XP", "{n} in a row!": "{n} seguidas!", "You type the ones you already know; new ones are multiple choice.": "Você digita as que já conhece; as novas são de múltipla escolha.", "You type every answer that can be written.": "Você digita toda resposta que pode ser escrita.", "Pick from the options.": "Escolha entre as opções.", "Type an answer first.": "Digite uma resposta primeiro.", "Answer: {a}": "Resposta: {a}", "So close. Check the spelling and try again.": "Quase! Confira a ortografia e tente de novo.", "Correct! You wrote it from memory. How sure were you?": "Certo! Você escreveu de memória. Qual era sua certeza?", "That's not it. Read the panorama, then try again.": "Não é isso. Leia o panorama e tente de novo.", "Home": "Início", "Sets": "Conjuntos", "Study": "Estudar", "Main": "Principal", "Back": "Voltar", "Days in a row": "Dias seguidos", "{n} days in a row": "{n} dias seguidos", "Hi! Let's turn your notes into a game.": "Oi! Vamos transformar suas anotações em um jogo.", "Upload slides, notes, a question list or a diagrams worksheet. I'll make practice questions, keep asking the ones you find hard, and when you slip I'll show you the bigger picture instead of the answer.": "Envie slides, anotações, uma lista de questões ou uma folha de diagramas. Eu crio questões de prática, repito as que você acha difíceis e, quando você erra, mostro o panorama em vez da resposta.", "Today's goal": "Meta de hoje", "Continue studying": "Continuar estudando", "Your study sets": "Seus conjuntos de estudo", "Create a set from your files": "Crie um conjunto com seus arquivos", "Start studying": "Começar a estudar", "Continue": "Continuar", "Back home": "Voltar ao início", "This device": "Este aparelho", "Goal reached. Nice work!": "Meta alcançada. Muito bem!", "{n} questions to go": "Faltam {n} questões", "{m} of {n} mastered · {d} to review": "{m} de {n} dominadas · {d} para revisar", "No sets yet. Upload your notes below to make your first one.": "Ainda não há conjuntos. Envie suas anotações abaixo para criar o primeiro.", "{n} questions": "{n} questões", "{p}% mastered": "{p}% dominado", "Found {n} questions with their answers marked in your file.": "Encontrei {n} questões com as respostas marcadas no seu arquivo.", "Your set is ready!": "Seu conjunto está pronto!", "No, I was wrong": "Não, errei", "Yes, I was right": "Sim, acertei", "Your file has no answer key for this one. Check your notes: were you right?": "Seu arquivo não tem gabarito para esta. Confira suas anotações: você acertou?", "Then tap the right answer from your notes, so I can remember it.": "Então toque na resposta certa das suas anotações, para eu guardar.", "Saved as the answer. This one will come back soon so it sticks.": "Resposta salva. Esta vai voltar em breve para fixar.", "Answer a few questions in practice first, so I know the answers for the exam.": "Responda algumas questões na prática primeiro, para eu saber as respostas do simulado.", "Found {n} questions in your file. It has no answer key, so the first time you answer each one, check your notes and tell me if you were right. After that I mark it for you.": "Encontrei {n} questões no seu arquivo. Ele não tem gabarito, então na primeira vez que responder cada uma, confira suas anotações e me diga se acertou. Depois disso eu corrijo para você.", "Some questions in this set were made with an older version of the app and may look broken. Delete this set and upload the file again to fix it. Your other sets are fine.": "Algumas perguntas deste conjunto foram criadas com uma versão antiga do app e podem aparecer com erro. Exclua este conjunto e envie o arquivo de novo para corrigir. Seus outros conjuntos estão normais.", "Select to delete": "Selecionar para excluir", "Select all": "Selecionar todos", "Select none": "Desmarcar todos", "Delete": "Excluir", "Cancel": "Cancelar", "Yes, delete": "Sim, excluir", "Keep them": "Manter", "{n} set selected": "{n} conjunto selecionado", "{n} sets selected": "{n} conjuntos selecionados", "Delete all {n} sets and their progress? This can't be undone.": "Excluir todos os {n} conjuntos e o progresso deles? Não dá para desfazer.", "Delete this set and its progress? This can't be undone.": "Excluir este conjunto e o progresso dele? Não dá para desfazer.", "Delete these {n} sets and their progress? This can't be undone.": "Excluir estes {n} conjuntos e o progresso deles? Não dá para desfazer.", "Deleted 1 set.": "1 conjunto excluído.", "Deleted {n} sets.": "{n} conjuntos excluídos.", "Practise a past exam": "Treinar com uma prova", "For public service exams and other tests: upload the exam paper and its answer key. You practise every question, and you can sit the whole exam against the clock, like on the day. Works with A to E questions and with true or false items (Certo/Errado).": "Para concursos e outras provas: envie o caderno de questões e o gabarito. Você treina cada questão e pode fazer a prova inteira com tempo, como no dia. Funciona com questões de A a E e com itens Certo/Errado.", "1. Exam paper": "1. Caderno de questões", "2. Answer key": "2. Gabarito", ".pdf .docx .txt · skip it if the key is at the end of the exam file": ".pdf .docx .txt · pule se o gabarito estiver no fim da prova", "Or paste the answer key": "Ou cole o gabarito", "Any common layout works, for example": "Qualquer formato comum funciona, por exemplo", "or one answer per line. Use": "ou uma resposta por linha. Use", "for a cancelled question. For true or false exams,": "para questão anulada. Em provas de Certo/Errado,", "means Certo and": "é Certo e", "means Errado.": "é Errado.", "Exam name": "Nome da prova", "Time for the whole exam (minutes)": "Tempo da prova inteira (minutos)", "A wrong answer cancels a right one (the Cebraspe rule)": "Uma errada anula uma certa (regra do Cebraspe)", "Create the exam set": "Criar a prova", "Sit the whole exam": "Fazer a prova inteira", "Time (minutes)": "Tempo (minutos)", "A wrong answer cancels a right one": "Uma errada anula uma certa", "Start the exam": "Começar a prova", "Supporting text": "Texto de apoio", "Leave blank": "Deixar em branco", "Question {n}": "Questão {n}", "Look back at the text": "Volte ao texto", "{n} answered, {b} left blank": "{n} respondidas, {b} em branco", "{r} right, {w} wrong, {b} blank": "{r} certas, {w} erradas, {b} em branco", "net score = right − wrong": "nota líquida = certas − erradas", "Marked with the answer key you uploaded. Your official result can differ if the exam board changes the key.": "Corrigida com o gabarito que você enviou. O resultado oficial pode mudar se a banca alterar o gabarito.", "Wrong": "Erradas", "Blank": "Em branco", "All {n} questions in the original order, timed like on the day. You can leave questions blank and no hints appear until the end.": "As {n} questões na ordem original, com tempo como no dia. Você pode deixar questões em branco, e nenhuma dica aparece até o fim.", "{m} questions without an answer key are left out until you confirm them in practice.": "{m} questões sem gabarito ficam de fora até você confirmá-las no treino.", "Last full exam: {r} right, {w} wrong, {b} blank ({p}%).": "Última prova completa: {r} certas, {w} erradas, {b} em branco ({p}%).", "Exam": "Prova", "{n} question found": "{n} questão encontrada", "{n} questions found": "{n} questões encontradas", "{n} answer found": "{n} resposta encontrada", "{n} answers found": "{n} respostas encontradas", "Answer key found at the end of the exam file ({n} answers).": "Gabarito encontrado no fim da prova ({n} respostas).", "no numbered questions found": "nenhuma questão numerada encontrada", "I couldn't find numbered questions in this file. If it's a scanned exam (a photo of the pages), it has no text to read. Try the PDF from the exam board's website.": "Não encontrei questões numeradas neste arquivo. Se for uma prova escaneada (foto das páginas), não há texto para ler. Tente o PDF do site da banca.", "no answers found": "nenhuma resposta encontrada", "I couldn't read answers in this file. Paste the answer key instead, like 1-C 2-A 3-E.": "Não consegui ler respostas neste arquivo. Cole o gabarito, por exemplo 1-C 2-A 3-E.", "Every question was marked as cancelled in the answer key. Check that the key belongs to this exam.": "Todas as questões aparecem como anuladas no gabarito. Confira se o gabarito é desta prova.", "Past exam": "Prova anterior", "Exam ready: {n} questions.": "Prova pronta: {n} questões.", "{k} marked with the answer key.": "{k} com resposta do gabarito.", "1 cancelled question was left out.": "1 questão anulada ficou de fora.", "{v} cancelled questions were left out.": "{v} questões anuladas ficaram de fora.", "{m} questions have no answer in the key: the first time you answer each one, you confirm it against your notes.": "{m} questões não têm resposta no gabarito: na primeira vez que responder cada uma, você confirma com suas anotações.", "No answer key found: the first time you answer each question, you confirm it against your notes.": "Nenhum gabarito encontrado: na primeira vez que responder cada questão, você confirma com suas anotações.", "The key seems to have more than one version of the exam. I used the first answer for each number, so check that it matches your paper.": "O gabarito parece ter mais de uma versão da prova. Usei a primeira resposta de cada número, então confira se bate com o seu caderno.", "Exam finished": "Prova concluída", "Pasted answer key: {n} answers.": "Gabarito colado: {n} respostas."}</script>
 <script id="diagData" type="application/json">[]</script>
 <script id="hashData" type="application/json">{}</script>
 <script>
@@ -894,6 +964,7 @@ function renderPanorama(level){
     }
     if(sents.length) parts.push(`<section><span class="lbl">${T("From your notes")}</span><p>${maskHTML(sents.join(" "), m)}</p><span class="src">${esc(f.name)}${p.t?" · "+esc(p.t):""}</span></section>`);
   }
+  if(q.ctx){ const s = bestSentences(q.ctx, q.q, level===1?2:3); if(s.length) parts.push(`<section><span class="lbl">${T("Look back at the text")}</span><p>${maskHTML(s.join(" "), m)}</p></section>`); }
   // 2. how it connects: related facts from the same topic
   const rel = relatedFacts(i, m, level===1?3:2);
   if(rel.length) parts.push(`<section><span class="lbl">${T("How it connects")}</span><ul>${rel.map(f=>`<li>${maskHTML(f,m)}</li>`).join("")}</ul></section>`);
@@ -1007,6 +1078,7 @@ function gradeTyped(typed, q, ans){
   return {ok:false, near: near && other<0, other};
 }
 function typeable(q, i){
+  if(q.keep) return false;                                // past exams: always answer with the options
   const ans=answerOf(i); if(ans.length!==1) return false;
   const a=q.o[ans[0]].trim();
   if(a.length>42 || a.split(/\s+/).length>5) return false;
@@ -1107,6 +1179,146 @@ function parseMCQ(text){
   return out;
 }
 
+/* ---------------- past exams (concursos): paper + answer key ---------------- */
+const PV_OPT = /^\(?([A-Ea-e])\s*[\).\-–:]\s*(.*)$/;
+const PV_START = [
+  /^(?:QUEST[ÃA]O|Quest[ãa]o|QUEST[ÕO]ES|Q\.)\s*(\d{1,3})\b[\s.:\-–)]*(.*)$/,
+  /^(\d{1,3})\s*[.)\-–:]\s*(.*)$/,
+  /^(\d{1,3})\s+([A-ZÀ-Ú"“(].*)$/,
+  /^(\d{1,3})$/
+];
+const PV_MARK = /^(texto|leia|considere|considerando|com base|julgue|para responder|aten[çc][ãa]o|instru[çc]|observe|analise|responda|as quest[õo]es|os itens|a seguir|o texto|no texto)/i;
+const PV_SKIPHEAD = /^(TEXTO|RASCUNHO|FOLHA|ESPA[ÇC]O|BOA PROVA|LEIA|ATEN[ÇC][ÃA]O|INSTRU|CADERNO|CARGO|TIPO|PROVA|GABARITO|P[ÁA]GINA|PAG|VERS[ÃA]O|N[ÍI]VEL|C[ÓO]DIGO|EDITAL|CONCURSO|MINIST|SECRETARIA|PREFEITURA|GOVERNO|UNIVERSIDADE|DATA|NOME|ASSINATURA|INSCRI)/;
+
+function pvHeading(l){
+  if(l.length>70 || l.length<4) return false;
+  if(/[a-zà-ú]/.test(l) || !/[A-ZÀ-Ú]{3}/.test(l)) return false;
+  if(PV_OPT.test(l) || /^\d/.test(l)) return false;
+  return true;
+}
+function pvJoin(lines){
+  let out="";
+  for(const l of lines){
+    if(!out){ out=l; continue; }
+    const last = out.slice(out.lastIndexOf("\n")+1);
+    const brk = (/[.:;?!]["”)]?$/.test(out) || (last.length<50 && !/[,;]$/.test(last))) && /^([A-ZÀ-Ú"“(]|[IVX]+\s*[.\-–)]|\d+\s*[.)])/.test(l);
+    out += (brk?"\n":" ") + l;
+  }
+  return out.trim();
+}
+function pvLines(text){
+  // running headers and footers: lines at the top or bottom of two or more pages
+  const pages = String(text).split(/\n\s*\n/).map(p=>p.split(/\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean));
+  const ek = l => l.replace(/\d+/g,"#").toLowerCase(), edge=new Map();
+  pages.forEach(p=>{ new Set([...p.slice(0,2),...p.slice(-2)].map(ek)).forEach(k=>edge.set(k,(edge.get(k)||0)+1)); });
+  const isEdge = l => edge.get(ek(l))>=2 && pages.length>=2 && !/^(\(?[A-Ea-e]\s*[\).\-–:]|certo$|errado$)/i.test(l) && !/^#$/.test(ek(l));
+  let lines = pages.flat().filter(l=>!isEdge(l));
+  // split options written on one line: "(A) 10 (B) 20 (C) 30"
+  lines = lines.flatMap(l => /^\(A\)\s/.test(l) && /\s\(B\)\s/.test(l) ? l.split(/\s+(?=\([B-E]\)\s)/) : [l]);
+  // drop running headers and footers: short lines that repeat on many pages
+  const key = l => l.replace(/\d+/g,"#").toLowerCase();
+  const isStart = l => PV_START.some(r=>r.test(l)) || PV_OPT.test(l) || /^(certo|errado)$/i.test(l);
+  const cnt = new Map(); lines.forEach(l=>{ if(!isStart(l)) cnt.set(key(l),(cnt.get(key(l))||0)+1); });
+  return lines.filter(l => isStart(l) || !(l.length<100 && cnt.get(key(l))>=3));
+}
+function pvSplitKey(lines){
+  // an answer key printed at the end of the paper
+  for(let k=Math.floor(lines.length*0.4); k<lines.length; k++){
+    if(/^(GABARITO|Gabarito)\b/.test(lines[k])) return {paper:lines.slice(0,k), key:lines.slice(k).join("\n")};
+  }
+  return {paper:lines, key:""};
+}
+function parseProva(text){
+  const sp = pvSplitKey(pvLines(text)), L = sp.paper;
+  // question starts: the longest run of numbers that go up by one
+  const cand=[];
+  L.forEach((l,idx)=>{ for(const r of PV_START){ const m=l.match(r); if(m){ const n=+m[1]; if(n>0 && n<=300) cand.push({idx, n, rest:(m[2]||"").trim()}); break; } } });
+  const best=new Map(); let top=null;
+  cand.forEach(c=>{ const p=best.get(c.n-1); c.len=(p?p.len:0)+1; c.prev=p||null; const b=best.get(c.n); if(!b || c.len>b.len) best.set(c.n,c); if(!top || c.len>top.len) top=c; });
+  const chain=[]; for(let c=top; c; c=c.prev) chain.unshift(c);
+  if(chain.length<3) return {qs:[], key:sp.key};
+  const inChain=new Set(chain.map(c=>c.idx));
+  const strayNum = idx => /^\d{1,3}$/.test(L[idx]) && !inChain.has(idx);   // page numbers
+  let topic="", ctx=null, ctxLeft=0;
+  const takeTail = tl => {
+    const body=[];
+    for(const l of tl){
+      if(pvHeading(l)){ if(!PV_SKIPHEAD.test(l) && l.split(/\s+/).length<=8){ topic=l.replace(/\s*[-–:]\s*$/,""); ctx=null; ctxLeft=0; } continue; }
+      body.push(l);
+    }
+    const t=pvJoin(body);
+    if(t.length>=60){
+      ctx=t; ctxLeft=20;
+      const r=t.match(/(?:quest[õo]es|itens)\s+(?:de\s+)?(\d{1,3})\s+(?:a|à|até|e)\s+(\d{1,3})/i);
+      if(r) ctxLeft = Math.max(1, +r[2]-(+r[1])+1);
+    }
+  };
+  // before question 1: subject heading and maybe a text
+  const pre=L.slice(0,chain[0].idx).filter((_,k)=>!strayNum(k));
+  let lastHead=-1; pre.forEach((l,k)=>{ if(pvHeading(l) && !PV_SKIPHEAD.test(l)) lastHead=k; });
+  if(lastHead>=0){ topic=pre[lastHead]; const after=pre.slice(lastHead+1); const t=pvJoin(after); if(t.length>=150 && t.length<=8000 && after.some(l=>PV_MARK.test(l)||t.length>300)) takeTail(after); }
+  const qs=[];
+  chain.forEach((c,k)=>{
+    const end = k+1<chain.length ? chain[k+1].idx : L.length;
+    const block = [c.rest, ...L.slice(c.idx+1,end).filter((_,j)=>!strayNum(c.idx+1+j))].filter(Boolean);
+    // multiple choice if the lines contain A), B) in order
+    let want=0; for(const l of block){ const m=l.match(PV_OPT); if(m && m[1].toUpperCase().charCodeAt(0)-65===want) want++; }
+    const ae = want>=2;
+    const stem=[], opts=[], tail=[]; let mode="stem";
+    block.forEach((l,j)=>{
+      if(mode!=="tail" && ae){ const m=l.match(PV_OPT); if(m && m[1].toUpperCase().charCodeAt(0)-65===opts.length && opts.length<want){ opts.push([m[2]]); mode="opt"; return; } }
+      if(mode!=="tail"){
+        const prevEnds = j>0 && /[.?!:"”)]$/.test(block[j-1]);
+        if(pvHeading(l) && j>0) mode="tail";
+        else if(PV_MARK.test(l) && prevEnds && (ae ? mode==="opt" && opts.length>=want : stem.length>0)) mode="tail";
+      }
+      if(mode==="stem") stem.push(l); else if(mode==="opt") opts[opts.length-1].push(l); else tail.push(l);
+    });
+    const q={n:c.n, s:topic, q:pvJoin(stem), keep:1};
+    if(ae) q.o=opts.map(o=>pvJoin(o).replace(/\s*\n\s*/g," ")); else { q.o=["Certo","Errado"]; q.ce=1; }
+    if(ctx && ctxLeft>0){ q.ctx=ctx; ctxLeft--; }
+    if(q.q && q.o.every(o=>o)) qs.push(q);
+    if(tail.length) takeTail(tail);
+  });
+  return {qs, key:sp.key};
+}
+function parseGabarito(text){
+  const U = String(text||"").toUpperCase().replace(/[–—]/g,"-");
+  const ANS = /^(ANULADA|ANULADO|NULA|CERTO|ERRADO|[A-EX*#])$/;
+  const norm = v => /^(ANUL|NULA|X|\*|#)/.test(v) ? "X" : v==="CERTO" ? "C" : v==="ERRADO" ? "E" : v;
+  const map=new Map(); let multi=false;
+  const put=(n,v)=>{ if(map.has(n)){ if(map.get(n)!==v) multi=true; return; } map.set(n,v); };
+  const lines=U.split(/\n/).map(l=>l.trim()).filter(Boolean), used=new Set();
+  // table layout: a row of numbers, then a row of answers
+  for(let k=0;k<lines.length-1;k++){
+    const nums=lines[k].split(/\s+/).filter(x=>/^\d{1,3}$/.test(x));
+    const raw=lines[k+1].split(/\s+/); let s=0; while(s<raw.length && !ANS.test(raw[s])) s++;
+    const ans=raw.slice(s);
+    if(nums.length>=3 && ans.length===nums.length && ans.every(x=>ANS.test(x)) && lines[k].split(/\s+/).filter(x=>/^\d/.test(x)).length===nums.length){
+      nums.forEach((x,j)=>put(+x, norm(ans[j]))); used.add(k); used.add(k+1); k++;
+    }
+  }
+  const re=/(?<![\d,.\/])(\d{1,3})\s*(?:[-.:)=]\s*|\s+)(ANULADA|ANULADO|NULA|CERTO|ERRADO|[A-EX*#])(?![A-ZÀ-Ú0-9])/g;
+  lines.forEach((l,k)=>{
+    if(used.has(k)) return;
+    if(/^\d{1,3}\s*[-.:)]?\s*([A-EX*]\s+){1,}[A-EX*]$/.test(l)) multi=true;
+    let m; re.lastIndex=0; while((m=re.exec(l))) put(+m[1], norm(m[2]));
+  });
+  return {map, multi};
+}
+function applyGabarito(qs, gab){
+  let keyed=0, voided=0, missing=0; const out=[];
+  qs.forEach(q=>{
+    const v=gab.map.get(q.n);
+    if(v==="X"){ voided++; return; }
+    let a = (!v && q.a && q.a.length) ? q.a.slice() : [];
+    if(v){ if(q.ce){ if(v==="C") a=[0]; else if(v==="E") a=[1]; } else { const j=v.charCodeAt(0)-65; if(j>=0 && j<q.o.length) a=[j]; } }
+    if(a.length) keyed++; else missing++;
+    out.push(Object.assign({}, q, {a, nokey:a.length?undefined:1}));
+  });
+  return {qs:out, keyed, voided, missing};
+}
+
 /* ---------------- app navigation ---------------- */
 const VIEWS = {home:"vHome", sets:"vSets", set:"vSet", study:"vStudy", done:"breakCard", exam:"examCard", progress:"vProgress"};
 let VIEW = "home";
@@ -1184,16 +1396,32 @@ function renderHome(){
   $("setTitle").textContent = d.name;
   $("setWarn").hidden = !(d.qs.some(q=>q.o.some(o=>!String(o).trim())) || (!d.gv && d.qs.some(q=>q.src && /[À-ÿ]/.test(q.q+q.o.join(" ")))));
 }
+let SEL=null;    // set ids picked for deleting, or null when not selecting
+function removeDecks(ids){
+  S.decks=S.decks.filter(d=>!ids.includes(d.id));
+  ids.forEach(id=>{ delete S.stats[id]; delete S.fixes[id]; delete S.topics[id]; if(S.exams) delete S.exams[id]; });
+  if(!S.decks.some(d=>d.id===S.deckId)) fallbackDeck();
+  recent=[]; cur=null; save(); renderAll(); next();
+}
+function renderSelBar(){
+  $("selMode").hidden = !lists().length || !!SEL;
+  $("selBar").hidden = !SEL; $("setList").classList.toggle("selecting", !!SEL);
+  if(!SEL) return;
+  const n=SEL.size; $("selInfo").textContent = T(n===1?"{n} set selected":"{n} sets selected",{n});
+  $("selDel").disabled = !n; $("selAll").textContent = T(n===lists().length?"Select none":"Select all");
+  if(!n) $("selConfirm").hidden = true;
+}
 function renderSetList(){
-  const box=$("setList"); box.innerHTML="";
+  const box=$("setList"); box.innerHTML=""; renderSelBar();
   if(!lists().length){ box.innerHTML=`<p class="hint emptysets">${T("No sets yet. Upload your notes below to make your first one.")}</p>`; return; }
   lists().slice().reverse().forEach(d=>{
     const ds=deckStats(d), pct=d.qs.length?Math.round(100*ds.m/d.qs.length):0;
-    const b=document.createElement("button"); b.type="button"; b.className="card setcard"+(d.id===S.deckId?" on":"");
-    b.innerHTML=`<span class="top"><span class="cover" style="background:${coverOf(d)}">${esc(initialOf(d))}</span><b>${esc(d.name)}</b></span>
+    const b=document.createElement("button"); b.type="button"; b.className="card setcard"+(d.id===S.deckId&&!SEL?" on":"")+(SEL&&SEL.has(d.id)?" sel":"");
+    b.setAttribute("aria-pressed", SEL ? String(SEL.has(d.id)) : "false");
+    b.innerHTML=`<span class="top"><span class="pick" aria-hidden="true">${SEL&&SEL.has(d.id)?"✓":""}</span><span class="cover" style="background:${coverOf(d)}">${esc(initialOf(d))}</span><b>${esc(d.name)}${d.kind==="exam"?`<span class="tag">${T("Exam")}</span>`:""}</b></span>
       <span class="progress"><span style="width:${pct}%;background:var(--good)"></span></span>
       <span class="meta"><span>${T("{n} questions",{n:d.qs.length})}</span><span>${T("{p}% mastered",{p:pct})}</span></span>`;
-    b.addEventListener("click",()=>{ SFX.play("tap"); if(S.deckId!==d.id){ S.deckId=d.id; recent=[]; cur=null; save(); renderAll(); } go("set"); });
+    b.addEventListener("click",()=>{ SFX.play("tap"); if(SEL){ SEL.has(d.id)?SEL.delete(d.id):SEL.add(d.id); renderSetList(); return; } if(S.deckId!==d.id){ S.deckId=d.id; recent=[]; cur=null; save(); renderAll(); } go("set"); });
     box.appendChild(b);
   });
 }
@@ -1201,6 +1429,7 @@ function renderSetList(){
 /* ---------------- quiz flow ---------------- */
 function shuffleOpts(q){
   const order = q.o.map((_,j)=>j);
+  if(q.ce) return order;                                  // Certo / Errado stay in that order
   for(let k=order.length-1;k>0;k--){ const r=Math.floor(Math.random()*(k+1)); [order[k],order[r]]=[order[r],order[k]]; }
   const tail = order.filter(j=>/(all|none|both) of the above/i.test(q.o[j]));
   return order.filter(j=>!tail.includes(j)).concat(tail);
@@ -1223,8 +1452,9 @@ function next(){
   const q = deck().qs[i], st = stats()[i];
   cur = {i, q, order:shuffleOpts(q), tries:0, out:new Set(), phase:"ask", typed:wantTyped(q,i)};
   $("quizBody").classList.remove("qenter"); void $("quizBody").offsetWidth; $("quizBody").classList.add("qenter");
-  $("qTopic").textContent = q.s;
-  $("qText").textContent = q.q;
+  $("qTopic").textContent = q.s + (q.n && q.keep ? " · "+T("Question {n}",{n:q.n}) : "");
+  $("qText").textContent = q.q; $("qText").classList.toggle("long", q.q.length>160 || !!q.ctx);
+  $("qCtx").hidden = !q.ctx; if(q.ctx){ $("qCtxT").textContent = q.ctx; if(!(recent.length>1 && deck().qs[recent[recent.length-2]]?.ctx===q.ctx)) $("qCtx").open = true; }
   if(q.img){
     $("qImg").src = q.img; $("qImg").alt = q.n ? T("Diagram: {t}, with label {n} highlighted",{t:q.s,n:q.n}) : T("Diagram: {t}",{t:q.s});
     placeMark($("qMark"), q.box); $("qFig").hidden=false;
@@ -1432,13 +1662,23 @@ function renderTrend(){
 
 /* ---------------- mock exam ---------------- */
 let EX = null, exTick = null;
-function renderMockLast(){
+function renderMockLast(){ renderFullBox();
   const list = S.exams[S.deckId]||[];
   $("mockBox").hidden = !deck().qs.length;
   const fmt = d => { try{ return new Date(d+"T12:00").toLocaleDateString(LANG==="pt"?"pt-BR":"en-GB",{day:"numeric",month:"short"}); }catch(e){ return d; } };
   $("mockLast").textContent = list.length ? T("Last mock exam: {p}% on {d}.",{p:list[list.length-1].pct,d:fmt(list[list.length-1].d)})+(list.length>1?" "+T("Previous: {p}%.",{p:list[list.length-2].pct}):"") : "";
 }
-function startExam(){
+function startExam(full){
+  if(full===true){
+    const items=[]; deck().qs.forEach((q,i)=>{ if(answerOf(i).length) items.push(i); });
+    if(!items.length){ toast(T("Answer a few questions in practice first, so I know the answers for the exam.")); return; }
+    const mins=Math.max(5, +$("fullMin").value||deck().minutes||240);
+    deck().minutes=mins; deck().penalty=$("fullPen").checked; save();
+    EX = {deckId:S.deckId, items, k:0, picks:[], start:Date.now(), limit:mins*60e3, full:true, pen:deck().penalty};
+    go("exam"); $("exRun").hidden=false; $("exReport").hidden=true;
+    clearInterval(exTick); exTick=setInterval(tickExam, 1000); tickExam();
+    showExamQ(); return;
+  }
   const n = +$("mockLen").value, qs=deck().qs;
   const by = {}; pool().forEach(i=>{ if(answerOf(i).length) (by[qs[i].s] ||= []).push(i); });
   Object.values(by).forEach(a=>{ for(let k=a.length-1;k>0;k--){ const r=Math.floor(Math.random()*(k+1)); [a[k],a[r]]=[a[r],a[k]]; } });
@@ -1454,48 +1694,53 @@ function tickExam(){
   if(!EX) return;
   const left = Math.max(0, EX.limit-(Date.now()-EX.start));
   const mm=Math.floor(left/60000), ss=Math.floor(left%60000/1000);
-  $("exTimer").textContent = T("{t} left",{t:`${mm}:${String(ss).padStart(2,"0")}`});
+  const hh=Math.floor(left/3600000);
+  $("exTimer").textContent = T("{t} left",{t: hh ? `${hh}:${String(mm%60).padStart(2,"0")}:${String(ss).padStart(2,"0")}` : `${mm}:${String(ss).padStart(2,"0")}`});
   $("exTimer").classList.toggle("low", left < 3*60e3);
   if(left<=0) finishExam(true);
 }
 function showExamQ(){
   const i=EX.items[EX.k], q=deck().qs[i];
   $("exMeta").textContent = T("Question {n} of {t}",{n:EX.k+1,t:EX.items.length})+` · ${q.s}`;
-  $("exText").textContent = q.q;
+  $("exText").textContent = (EX.full && q.n ? q.n+". " : "") + q.q; $("exText").classList.toggle("long", q.q.length>160 || !!q.ctx);
+  $("exCtx").hidden = !q.ctx; if(q.ctx){ const prev = EX.k>0 && deck().qs[EX.items[EX.k-1]].ctx===q.ctx; $("exCtxT").textContent=q.ctx; if(!prev) $("exCtx").open=true; }
+  $("exSkip").hidden = !EX.full;
   if(q.img){ $("exImg").src=q.img; $("exImg").alt=T("Diagram: {t}",{t:q.s}); placeMark($("exMark"), q.box); $("exFig").hidden=false; } else { $("exFig").hidden=true; }
   const box=$("exOpts"); box.innerHTML="";
-  shuffleOpts(q).forEach((j,k)=>{
+  (EX.full ? q.o.map((_,j)=>j) : shuffleOpts(q)).forEach((j,k)=>{
     const b=document.createElement("button"); b.className="opt"; b.id="ex"+k;
-    b.innerHTML=`<span class="k">${k+1}</span><span>${esc(q.o[j])}</span>`;
+    const lab = EX.full ? (q.ce ? (j?"E":"C") : String.fromCharCode(65+j)) : k+1;
+    b.innerHTML=`<span class="k">${lab}</span><span>${esc(q.o[j])}</span>`;
     b.addEventListener("click",()=>{ SFX.play("tap"); EX.picks.push(j); EX.k++; if(EX.k>=EX.items.length) finishExam(false); else showExamQ(); });
     box.appendChild(b);
   });
-  $("exProgress").textContent = T("{n} answered",{n:EX.k});
+  $("exProgress").textContent = EX.full ? T("{n} answered, {b} left blank",{n:EX.picks.filter(p=>p>=0).length,b:EX.picks.filter(p=>p<0).length}) : T("{n} answered",{n:EX.k});
 }
 function finishExam(timeUp){
   if(!EX) return;
   clearInterval(exTick); const ex=EX; EX=null;
   const qs=deck().qs, by={}, missed=[];
-  let right=0;
+  let right=0, wrong=0, blank=0;
   ex.items.forEach((i,k)=>{
-    const q=qs[i], t=(by[q.s] ||= {r:0,n:0}); t.n++;
-    if(k>=ex.picks.length){ missed.push({q, chosen:null}); return; }
+    const q=qs[i], t=(by[q.s] ||= {r:0,n:0,w:0,b:0}); t.n++;
+    if(k>=ex.picks.length || ex.picks[k]<0){ blank++; t.b++; missed.push({q, chosen:null}); if(ex.full) record(i,"missed"); return; }
     const ok = answerOf(i).includes(ex.picks[k]);
-    if(ok){ right++; t.r++; record(i, "knew"); } else { missed.push({q, chosen:q.o[ex.picks[k]]}); record(i, "missed"); noteMixup(q, ex.picks[k]); }
+    if(ok){ right++; t.r++; record(i, "knew"); } else { wrong++; t.w++; missed.push({q, chosen:q.o[ex.picks[k]]}); record(i, "missed"); noteMixup(q, ex.picks[k]); }
   });
   const total=ex.items.length, pct=Math.round(100*right/total), secs=Math.round((Date.now()-ex.start)/1000);
   SFX.play("done"); if(pct>=70) confetti(160); gain(right*2);
-  const prev=(S.exams[S.deckId]||[]).slice(-1)[0];
-  (S.exams[S.deckId] ||= []).push({d:today(), pct, right, total, secs});
+  const prev=(S.exams[S.deckId]||[]).filter(x=>!!x.full===!!ex.full).slice(-1)[0];
+  const net = right-wrong;
+  (S.exams[S.deckId] ||= []).push(Object.assign({d:today(), pct, right, total, secs}, ex.full?{full:1, wrong, blank, net, pen:ex.pen?1:0}:{}));
   save();
   const topics=Object.entries(by).map(([t,v])=>({t, ...v, p:Math.round(100*v.r/v.n)})).sort((a,b)=>a.p-b.p);
   const weak=topics.filter(x=>x.p<70).slice(0,3).map(x=>x.t);
   $("exRun").hidden=true; const R=$("exReport"); R.hidden=false;
   R.innerHTML = `
-    <h2 style="font-family:var(--display);margin:0;font-size:24px">${T(timeUp?"Time's up. Here's how it went.":"Mock exam finished")}</h2>
-    <div class="score"><b>${pct}%</b><span>${T("{r} of {t} right",{r:right,t:total})} · ${Math.floor(secs/60)} min ${secs%60} s${prev?` · ${T("last time {p}%",{p:prev.pct})} (${pct>=prev.pct?"+":""}${pct-prev.pct})`:""}</span></div>
-    <p class="note" style="margin:0">${T("This is a practice estimate from your own question list, not an official grade.")}</p>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>${T("Topic")}</th><th>${T("Right")}</th></tr></thead><tbody>${topics.map(x=>`<tr><td>${esc(x.t)}</td><td>${x.r} / ${x.n} (${x.p}%)</td></tr>`).join("")}</tbody></table></div>
+    <h2 style="font-family:var(--display);margin:0;font-size:24px">${T(timeUp?"Time's up. Here's how it went.":ex.full?"Exam finished":"Mock exam finished")}</h2>
+    <div class="score"><b>${ex.full&&ex.pen ? net : pct+"%"}</b><span>${ex.full ? T("{r} right, {w} wrong, {b} blank",{r:right,w:wrong,b:blank})+(ex.pen?" · "+T("net score = right − wrong"):" · "+pct+"%") : T("{r} of {t} right",{r:right,t:total})} · ${Math.floor(secs/3600)?Math.floor(secs/3600)+" h ":""}${Math.floor(secs%3600/60)} min ${secs%60} s${prev?` · ${T("last time {p}%",{p:prev.pct})} (${pct>=prev.pct?"+":""}${pct-prev.pct})`:""}</span></div>
+    <p class="note" style="margin:0">${T(ex.full?"Marked with the answer key you uploaded. Your official result can differ if the exam board changes the key.":"This is a practice estimate from your own question list, not an official grade.")}</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>${T("Topic")}</th><th>${T("Right")}</th>${ex.full?`<th>${T("Wrong")}</th><th>${T("Blank")}</th>`:""}</tr></thead><tbody>${topics.map(x=>`<tr><td>${esc(x.t)}</td><td>${x.r} / ${x.n} (${x.p}%)</td>${ex.full?`<td>${x.w}</td><td>${x.b}</td>`:""}</tr>`).join("")}</tbody></table></div>
     ${missed.length?`<div><span class="lbl2">${T("To review ({n})",{n:missed.length})}</span><ol class="review">${missed.slice(0,12).map(m=>`<li>${esc(m.q.q)}<br><span>${m.chosen?T("You chose: {o}",{o:esc(m.chosen)}):T("Not answered")}</span></li>`).join("")}</ol><p class="hint">${T("These come back first in practice, with the panorama to guide you to the answer.")}</p></div>`:`<p>${T("Every question right. Next time, try a longer exam.")}</p>`}
     <p style="margin:0">${weak.length?T("Next step: focus on {t}.",{t:weak.join(", ")}):T("No weak topics stood out. Keep up regular reviews.")}</p>
     <div class="row">${weak.length?`<button class="btn primary" id="exFocus">${T(weak.length>1?"Practise these topics":"Practise this topic")}</button>`:""}<button class="btn ghost" id="exBack">${T("Back to practice")}</button></div>`;
@@ -1507,7 +1752,17 @@ function finishExam(timeUp){
   renderSide();
 }
 function closeExam(){ save(); renderSide(); cur=null; next(); go("set"); }
-$("mockStart").addEventListener("click", startExam);
+$("mockStart").addEventListener("click", ()=>startExam(false));
+$("fullStart").addEventListener("click", ()=>startExam(true));
+$("exSkip").addEventListener("click", ()=>{ if(!EX) return; SFX.play("tap"); EX.picks.push(-1); EX.k++; if(EX.k>=EX.items.length) finishExam(false); else showExamQ(); });
+function renderFullBox(){
+  const d=deck(), on = d.kind==="exam" && d.qs.length; $("fullBox").hidden=!on; if(!on) return;
+  const keyed=d.qs.filter((q,i)=>answerOf(i).length).length;
+  $("fullInfo").textContent = T("All {n} questions in the original order, timed like on the day. You can leave questions blank and no hints appear until the end.",{n:keyed}) + (keyed<d.qs.length ? " "+T("{m} questions without an answer key are left out until you confirm them in practice.",{m:d.qs.length-keyed}) : "");
+  $("fullMin").value = d.minutes||240; $("fullPen").checked = !!d.penalty;
+  const last=(S.exams[d.id]||[]).filter(x=>x.full).slice(-1)[0];
+  $("fullLast").textContent = last ? T("Last full exam: {r} right, {w} wrong, {b} blank ({p}%).",{r:last.right,w:last.wrong,b:last.blank,p:last.pct}) : "";
+}
 $("exEnd").addEventListener("click", ()=>finishExam(false));
 
 /* ---------------- side panels ---------------- */
@@ -1576,6 +1831,12 @@ $("weakBtn").addEventListener("click",()=>{
 $("resetBtn").addEventListener("click",()=>{ $("resetRow").hidden=true; $("resetConfirm").hidden=false; });
 $("resetNo").addEventListener("click",()=>{ $("resetRow").hidden=false; $("resetConfirm").hidden=true; });
 $("resetYes").addEventListener("click",()=>{ S.stats[S.deckId]={}; recent=[]; $("resetRow").hidden=false; $("resetConfirm").hidden=true; save(); renderSide(); next(); });
+$("selMode").addEventListener("click",()=>{ SEL=new Set(); $("selConfirm").hidden=true; renderSetList(); });
+$("selCancel").addEventListener("click",()=>{ SEL=null; renderSetList(); });
+$("selAll").addEventListener("click",()=>{ SEL = SEL.size===lists().length ? new Set() : new Set(lists().map(d=>d.id)); renderSetList(); });
+$("selDel").addEventListener("click",()=>{ const n=SEL.size; if(!n) return; $("selAsk").textContent = n===lists().length && n>1 ? T("Delete all {n} sets and their progress? This can't be undone.",{n}) : T(n===1?"Delete this set and its progress? This can't be undone.":"Delete these {n} sets and their progress? This can't be undone.",{n}); $("selConfirm").hidden=false; });
+$("selNo").addEventListener("click",()=>{ $("selConfirm").hidden=true; });
+$("selYes").addEventListener("click",()=>{ const ids=[...SEL], n=ids.length; SEL=null; removeDecks(ids); toast(T(n===1?"Deleted 1 set.":"Deleted {n} sets.",{n})); SFX.play("tap"); });
 $("delDeckBtn").addEventListener("click",()=>{ const id=S.deckId; S.decks=S.decks.filter(d=>d.id!==id); delete S.stats[id]; delete S.fixes[id]; delete S.topics[id]; fallbackDeck(); cur=null; save(); renderAll(); next(); go(lists().length?"sets":"home"); });
 
 /* backup */
@@ -1849,6 +2110,61 @@ const drop=$("drop");
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop",e=>takeFiles([...e.dataTransfer.files]));
 $("genStop").addEventListener("click",()=>{ if(ctl) ctl.abort(); });
+
+/* ---------------- past exam upload ---------------- */
+const PV={paper:null, parsed:null, key:null};
+function provaKeyText(){ return $("gabText").value.trim() || (PV.key&&PV.key.text) || (PV.parsed&&PV.parsed.key) || ""; }
+function renderProva(){
+  const p=PV.parsed, n=p?p.qs.length:0;
+  $("provaDrop").classList.toggle("done", n>=3);
+  $("provaPaperInfo").textContent = PV.paper ? PV.paper.name+(PV.paper.error?" · "+PV.paper.error:" · "+T(n===1?"{n} question found":"{n} questions found",{n})) : ".pdf .docx .txt";
+  const g=parseGabarito(provaKeyText()), gn=g.map.size;
+  $("gabDrop").classList.toggle("done", gn>0);
+  $("provaKeyInfo").textContent = $("gabText").value.trim() ? T("Pasted answer key: {n} answers.",{n:gn}) : PV.key ? PV.key.name+(PV.key.error?" · "+PV.key.error:" · "+T(gn===1?"{n} answer found":"{n} answers found",{n:gn})) : (p&&p.key&&gn ? T("Answer key found at the end of the exam file ({n} answers).",{n:gn}) : T(".pdf .docx .txt · skip it if the key is at the end of the exam file"));
+  $("provaOpts").hidden = n<3;
+}
+async function takeProva(f, which){
+  if(!f) return; const msg=$("provaMsg"); msg.className="status"; msg.textContent=T("Reading…");
+  try{
+    const r=await readFile(f);
+    if(which==="paper"){
+      PV.paper={name:f.name, text:r.text}; PV.parsed=parseProva(r.text);
+      const mcq=parseMCQ(r.text);                         // question lists with i–iv options read better this way
+      if(mcq.length > PV.parsed.qs.length*1.3) PV.parsed.qs = mcq.map((q,k)=>Object.assign({}, q, {n:k+1, keep:1}));
+      if(PV.parsed.qs.length<3){ PV.paper.error=T("no numbered questions found"); msg.className="status err"; msg.textContent=T("I couldn't find numbered questions in this file. If it's a scanned exam (a photo of the pages), it has no text to read. Try the PDF from the exam board's website."); }
+      else{
+        msg.textContent="";
+        $("provaName").value = f.name.replace(/\.[^.]+$/,"").replace(/^[0-9a-f]{6,}[-_ ]+/i,"").replace(/[_-]+/g," ").trim();
+        const ce = PV.parsed.qs.filter(q=>q.ce).length > PV.parsed.qs.length/2;
+        $("provaPen").checked = ce;
+        $("provaMin").value = Math.max(30, Math.round(PV.parsed.qs.length*(ce?1.5:3)/30)*30);
+      }
+    } else { PV.key={name:f.name, text:r.text}; msg.textContent=""; if(!parseGabarito(r.text).map.size){ PV.key.error=T("no answers found"); msg.className="status err"; msg.textContent=T("I couldn't read answers in this file. Paste the answer key instead, like 1-C 2-A 3-E."); } }
+  }catch(e){ const err=e.message==="lib"?T("Couldn't load the file reader. Check your connection."):(e.message||T("Couldn't read this file.")); if(which==="paper"){ PV.paper={name:f.name,error:err}; PV.parsed=null; } else PV.key={name:f.name,error:err}; msg.className="status err"; msg.textContent=f.name+": "+err; }
+  renderProva();
+}
+$("provaFile").addEventListener("change",e=>{ takeProva(e.target.files[0],"paper"); e.target.value=""; });
+$("gabFile").addEventListener("change",e=>{ takeProva(e.target.files[0],"key"); e.target.value=""; });
+[["provaDrop","paper"],["gabDrop","key"]].forEach(([id,w])=>{ const el=$(id);
+  ["dragenter","dragover"].forEach(ev=>el.addEventListener(ev,e=>{ e.preventDefault(); el.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev=>el.addEventListener(ev,e=>{ e.preventDefault(); el.classList.remove("over"); }));
+  el.addEventListener("drop",e=>takeProva(e.dataTransfer.files[0], w)); });
+$("gabText").addEventListener("input", ()=>renderProva());
+$("provaBtn").addEventListener("click",()=>{
+  const p=PV.parsed; if(!p || p.qs.length<3) return;
+  const g=parseGabarito(provaKeyText()), ap=applyGabarito(p.qs, g), msg=$("provaMsg");
+  if(!ap.qs.length){ msg.className="status err"; msg.textContent=T("Every question was marked as cancelled in the answer key. Check that the key belongs to this exam."); return; }
+  const d={id:"p"+Date.now().toString(36), name:$("provaName").value.trim()||T("Past exam"), kind:"exam", minutes:Math.max(5,+$("provaMin").value||240), penalty:$("provaPen").checked, qs:ap.qs.map(q=>{ const c=Object.assign({},q); if(!c.nokey) delete c.nokey; if(!c.s) c.s=T("Exam"); return c; })};
+  S.decks.push(d); S.deckId=d.id; recent=[]; cur=null; save();
+  const bits=[T("Exam ready: {n} questions.",{n:ap.qs.length})];
+  if(ap.keyed) bits.push(T("{k} marked with the answer key.",{k:ap.keyed}));
+  if(ap.voided) bits.push(T(ap.voided===1?"1 cancelled question was left out.":"{v} cancelled questions were left out.",{v:ap.voided}));
+  if(ap.missing) bits.push(T(g.map.size?"{m} questions have no answer in the key: the first time you answer each one, you confirm it against your notes.":"No answer key found: the first time you answer each question, you confirm it against your notes.",{m:ap.missing}));
+  if(g.multi) bits.push(T("The key seems to have more than one version of the exam. I used the first answer for each number, so check that it matches your paper."));
+  msg.className="status ok"; msg.textContent=bits.join(" ");
+  PV.paper=PV.parsed=PV.key=null; $("gabText").value=""; renderProva(); $("provaOpts").hidden=true;
+  renderAll(); next(); go("set"); toast(bits.slice(0,3).join(" ")); confetti(90); SFX.play("level");
+});
 $("genBtn").addEventListener("click", async ()=>{
   const files=pending.filter(p=>!p.error); if(!files.length||running) return;
   const N=+$("genCount").value, msg=$("genMsg");
