@@ -5,7 +5,7 @@
 import { route, checkWrite, readJson, HttpError, redis, requireUser, storageReady } from "./_lib.js";
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
-const DAILY = Math.max(1, Math.min(50, parseInt(process.env.AI_DAILY_LIMIT || "5", 10) || 5));
+const DAILY = Math.max(1, Math.min(50, Number.parseInt(process.env.AI_DAILY_LIMIT || "5", 10) || 5));
 
 export const config = { maxDuration: 60 };
 
@@ -115,7 +115,7 @@ export default route(async (req, res) => {
   const body = await readJson(req);
   const prompt = clean(body.prompt, 600);
   if (prompt.length < 3) throw new HttpError(400, "Write what you want to study.");
-  const n = Math.max(5, Math.min(20, parseInt(body.n, 10) || 10));
+  const n = Math.max(5, Math.min(20, Number.parseInt(body.n, 10) || 10));
 
   const key = dayKey(user.id);
   const used = await redis(["INCR", key]);

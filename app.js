@@ -94,6 +94,7 @@ function trimEndChars(s, chars) {
   while (k > 0 && chars.includes(s[k - 1])) k--;
   return s.slice(0, k);
 }
+const noop = () => {};
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; // 0 <= x < 1
 
 let S = {
@@ -2256,7 +2257,9 @@ function renderMixups() {
 }
 function renderTrend() {
   const h = S.history[S.deckId] || {};
-  const days = Object.keys(h).sort().slice(-14);
+  const days = Object.keys(h)
+    .sort((a, b) => a.localeCompare(b))
+    .slice(-14);
   $("trendBox").hidden = !deck().qs.length;
   $("progressPanel").hidden = !deck().qs.length;
   $("spark").hidden = days.length < 2;
@@ -3152,7 +3155,7 @@ function xmlText(xml, para, run) {
     .filter(Boolean)
     .join("\n");
 }
-const num = (s) => parseInt(s.slice(s.lastIndexOf("/") + 1).replace(/\D/g, ""), 10) || 0;
+const num = (s) => Number.parseInt(s.slice(s.lastIndexOf("/") + 1).replace(/\D/g, ""), 10) || 0;
 function canvasB64(c) {
   return c.toDataURL("image/jpeg", 0.82).split(",")[1];
 }
@@ -3436,7 +3439,7 @@ function makeQuestions(files, N) {
         if (longer) best.t = longer[0];
       }
       if (nm && (!best || best.sc < 5)) {
-        const n = parseFloat(nm[1]),
+        const n = Number.parseFloat(nm[1]),
           unit = nm[2];
         const fmt = (v) =>
           (Number.isInteger(n) ? Math.round(v) : Math.round(v * 10) / 10) + (unit === "%" ? "%" : " " + unit);
@@ -3720,7 +3723,7 @@ async function takeFiles(list) {
   renderLib();
 }
 $("genFile").addEventListener("change", (e) => {
-  takeFiles([...e.target.files]);
+  takeFiles([...e.target.files]).catch(noop);
   e.target.value = "";
 });
 const drop = $("drop");
@@ -3984,7 +3987,7 @@ $("webGo").addEventListener("click", webSearch);
 $("webQ").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
-    webSearch();
+    webSearch().catch(noop);
   }
 });
 $("webUse").addEventListener("click", webUse);
@@ -4119,11 +4122,11 @@ async function takeProva(f, which) {
   renderProva();
 }
 $("provaFile").addEventListener("change", (e) => {
-  takeProva(e.target.files[0], "paper");
+  takeProva(e.target.files[0], "paper").catch(noop);
   e.target.value = "";
 });
 $("gabFile").addEventListener("change", (e) => {
-  takeProva(e.target.files[0], "key");
+  takeProva(e.target.files[0], "key").catch(noop);
   e.target.value = "";
 });
 [
@@ -4598,7 +4601,8 @@ function mergeInto(base, extra, extraLib) {
       });
     });
   base.xp = Math.max(base.xp || 0, extra.xp || 0);
-  if (extra.days) base.days = [...new Set([...(base.days || []), ...extra.days])].sort();
+  if (extra.days)
+    base.days = [...new Set([...(base.days || []), ...extra.days])].sort((a, b) => a.localeCompare(b));
   const libIds = new Set(LIB.map((f) => f.id));
   (extraLib || []).forEach((f) => {
     if (!libIds.has(f.id)) LIB.push(f);
@@ -4669,12 +4673,12 @@ async function enterAccount(user, fresh) {
   renderAll();
   next();
   renderAcct();
-  refreshResearch();
+  refreshResearch().catch(noop);
   if (fresh) {
     go(lists().length ? "home" : "sets");
     toast(T("Signed in as {e}. Your progress is saved online.", { e: user.email }));
   }
-  push();
+  push().catch(noop);
 }
 function signedOut(expired) {
   ACC.user = null;
@@ -4691,7 +4695,7 @@ function signedOut(expired) {
   renderAll();
   next();
   renderAcct();
-  refreshResearch();
+  refreshResearch().catch(noop);
   if (expired) toast(T("You were signed out. Sign in again to keep syncing."));
   showAuth();
 }
@@ -4803,7 +4807,7 @@ document.addEventListener("click", (e) => {
   }
 });
 $("acctSyncNow").addEventListener("click", () => {
-  push();
+  push().catch(noop);
 });
 $("acctOut").addEventListener("click", async () => {
   $("acctMenu").hidden = true;
@@ -4823,7 +4827,7 @@ $("acctOut").addEventListener("click", async () => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && ACC.user && ACC.pushT) {
     clearTimeout(ACC.pushT);
-    push();
+    push().catch(noop);
   }
 });
 async function initAuth() {
@@ -4852,11 +4856,11 @@ async function initAuth() {
   }
   if (d && d.user) {
     await enterAccount(d.user, login === "ok");
-    refreshResearch();
+    refreshResearch().catch(noop);
     return;
   }
   renderAcct();
-  refreshResearch();
+  refreshResearch().catch(noop);
   if (login && login !== "ok") {
     showAuth();
     const m = $("authMsg");
@@ -4898,9 +4902,9 @@ next();
   const h = (location.hash || "").slice(1);
   go(["sets", "set", "progress"].includes(h) ? h : "home");
 }
-checkAI();
+checkAI().catch(noop);
 authTab(false);
-initAuth();
+initAuth().catch(noop);
 
 /* ---------------- phone app: offline + home screen ---------------- */
 if (
