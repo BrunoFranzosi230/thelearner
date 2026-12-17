@@ -59,18 +59,17 @@ cd thelearner
 vercel --prod
 ```
 
-## Optional: AI-written questions
+## Optional: AI web research (5 a day per account)
 
-Without this, the site uses the free question maker (gap-fill questions built from your notes). Nothing is ever charged.
+Signed-in students can write a request (for example "15 questions on the LDB, articles 58 to 60"). Claude searches the web, reads a few pages and writes questions with hints, notes and the sources it used. Each account gets **5 AI searches a day** (the day turns at midnight Brasília time); failed searches don't count. Everything else in the app stays free and unlimited, and guests don't get AI.
 
-To turn on AI questions:
+To switch it on (accounts must be on first):
 
-1. Get an API key at console.anthropic.com. This is pay-per-use API billing, separate from a Claude.ai subscription. Writing 40 questions from a lecture typically costs a few cents with the default model.
-2. In Vercel, open **Project → Settings → Environment Variables** and add:
-   - `ANTHROPIC_API_KEY` = your key
-   - `ACCESS_CODE` = any password you choose. Recommended, so strangers who find the link can't spend your credit. Share this code only with the people who should use AI mode.
-   - `ANTHROPIC_MODEL` (optional) = a different model name if you want one.
-3. Redeploy (**Deployments → ⋯ → Redeploy**). The upload box will show a "Write the questions with AI" option.
+1. Create an API key at console.anthropic.com. This is pay-per-use API billing, separate from a Claude.ai subscription. Set a monthly spend limit there.
+2. In Vercel, add the environment variable `ANTHROPIC_API_KEY`. Optional: `AI_DAILY_LIMIT` (default 5) and `ANTHROPIC_MODEL` (default `claude-haiku-5-5`).
+3. Redeploy.
+
+Each search uses at most 3 web searches and 2 page reads with the smallest model, so it costs a few US cents.
 
 ## Accounts and sync (optional, free)
 
@@ -92,9 +91,9 @@ Without them the site works as before, guest only.
 - Passwords are hashed with scrypt and a random salt and compared in constant time. Unknown e-mails take as long to check as real ones.
 - Sessions are random 256-bit tokens stored hashed on the server, in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Lax`, for 30 days.
 - Every write needs a custom header and a same-site `Origin`, which blocks cross-site request forgery.
-- Rate limits on sign-up, sign-in (per address and per e-mail), saving and the AI writer.
+- Rate limits on sign-up, sign-in (per address and per e-mail), saving, and a daily cap on AI research.
 - Google sign-in uses the authorization-code flow with PKCE and a one-time `state` that is checked and then deleted.
-- The AI writer only works for signed-in users (or with the access code), so strangers can't spend the owner's credit.
+- AI web research only works for signed-in users, 5 times a day each, so strangers can't spend the owner's credit.
 - No secrets live in the code. They are environment variables in Vercel.
 
 Report a problem privately to the repository owner rather than in a public issue.
@@ -103,7 +102,7 @@ Report a problem privately to the repository owner rather than in a public issue
 
 - `index.html`, `app.js`, `app.css`: the app.
 - `api/status.js`: tells the page whether AI is switched on.
-- `api/generate.js`: optional AI question writer (only used when a key is set).
+- `api/research.js`: optional AI web research, 5 a day per signed-in student.
 - `api/auth.js`, `api/google.js`, `api/progress.js`, `api/_lib.js`: accounts, Google sign-in and progress sync.
 - `manifest.webmanifest`, `sw.js`: let it install on a phone home screen and work offline.
 - `icons/`, `favicon.svg`: the app icon (`icons/icon.svg` is the editable master).

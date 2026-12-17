@@ -1609,6 +1609,7 @@ function renderHome() {
   $("homeCover").style.background = coverOf(d);
   $("homeSetSub").textContent = T("{m} of {n} mastered · {d} to review", { m: ds.m, n: ds.n, d: ds.due });
   $("setTitle").textContent = d.name;
+  renderSources(d);
   $("setWarn").hidden = !(
     d.qs.some((q) => q.o.some((o) => !String(o).trim())) ||
     (!d.gv && d.qs.some((q) => q.src && /[À-ÿ]/.test(q.q + q.o.join(" "))))
@@ -3740,6 +3741,114 @@ $("genStop").addEventListener("click", () => {
   if (ctl) ctl.abort();
 });
 
+/* ---------------- AI web research (signed-in, 5 a day) ---------------- */
+const RS = { enabled: false, left: null, limit: 5, busy: false };
+function renderSources(d) {
+  const list = (d && Array.isArray(d.sources) ? d.sources : []).filter((s) =>
+    /^https:\/\//.test(s.url || ""),
+  );
+  $("srcBox").hidden = !list.length;
+  const ul = $("srcList");
+  ul.innerHTML = "";
+  list.forEach((s) => {
+    const li = document.createElement("li"),
+      a = document.createElement("a");
+    a.href = s.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = s.title || s.url;
+    li.appendChild(a);
+    ul.appendChild(li);
+  });
+}
+async function refreshResearch() {
+  $("aiCard").hidden = !RS.enabled;
+  if (!RS.enabled) return;
+  $("aiGuest").hidden = !!ACC.user;
+  $("aiForm").hidden = !ACC.user;
+  if (!ACC.user) {
+    $("aiLeft").textContent = "";
+    return;
+  }
+  try {
+    const d = await api("/api/research");
+    RS.left = d.left;
+    RS.limit = d.limit;
+  } catch {
+    RS.left = null;
+  }
+  paintResearch();
+}
+function paintResearch() {
+  $("aiLeft").textContent =
+    RS.left == null ? "" : T("{l} of {n} AI searches left today.", { l: RS.left, n: RS.limit });
+  $("aiGo").disabled = RS.busy || RS.left === 0;
+}
+async function runResearch() {
+  const prompt = $("aiPrompt").value.trim(),
+    msg = $("aiMsg");
+  if (prompt.length < 3) {
+    msg.className = "status err";
+    msg.textContent = T("Write what you want to study.");
+    $("aiPrompt").focus();
+    return;
+  }
+  RS.busy = true;
+  paintResearch();
+  msg.className = "status";
+  msg.textContent = T("Searching the web and writing questions… this can take up to a minute.");
+  try {
+    const d = await api("/api/research", { method: "POST", body: { prompt, n: +$("aiN").value } });
+    RS.left = d.left;
+    const name = d.title || prompt.slice(0, 60),
+      deckId = "a" + Date.now().toString(36);
+    const qs = d.questions.map((q) => ({
+      s: q.topic || name,
+      q: q.q,
+      o: q.options,
+      a: [q.answer],
+      h: q.hint || undefined,
+      e: q.why || undefined,
+    }));
+    if (d.notes && d.notes.length) {
+      const text = d.notes.join("\n\n");
+      const entry = {
+        id: "r" + Date.now().toString(36),
+        name: "IA · " + name,
+        passages: toPassages(name, text),
+      };
+      if (entry.passages.length) {
+        LIB.push(entry);
+        idfCache = null;
+        saveLib();
+        renderLib();
+      }
+    }
+    S.decks.push({ id: deckId, name, kind: "ai", qs, sources: d.sources || [] });
+    S.deckId = deckId;
+    recent = [];
+    cur = null;
+    save();
+    $("aiPrompt").value = "";
+    msg.className = "status ok";
+    msg.textContent = T("{n} questions ready from the web.", { n: qs.length });
+    renderAll();
+    next();
+    go("set");
+    toast(T("{n} questions ready from the web.", { n: qs.length }));
+    confetti(90);
+    SFX.play("level");
+  } catch (e) {
+    msg.className = "status err";
+    msg.textContent = T(e.message || "Something went wrong. Try again.");
+    if (e.status === 429) RS.left = 0;
+  }
+  RS.busy = false;
+  paintResearch();
+}
+$("aiGo").addEventListener("click", runResearch);
+$("aiSignIn").addEventListener("click", () => showAuth());
+
 /* ---------------- study a topic from the web (Wikipedia, free) ---------------- */
 const WIKI_CUT =
   /^(refer[êe]ncias|notas|liga[çc][õo]es externas|ver tamb[ée]m|bibliografia|leitura (adicional|complementar)|fontes|references|notes|external links|see also|bibliography|further reading|sources|citations)$/i;
@@ -4560,6 +4669,7 @@ async function enterAccount(user, fresh) {
   renderAll();
   next();
   renderAcct();
+  refreshResearch();
   if (fresh) {
     go(lists().length ? "home" : "sets");
     toast(T("Signed in as {e}. Your progress is saved online.", { e: user.email }));
@@ -4581,6 +4691,7 @@ function signedOut(expired) {
   renderAll();
   next();
   renderAcct();
+  refreshResearch();
   if (expired) toast(T("You were signed out. Sign in again to keep syncing."));
   showAuth();
 }
@@ -4733,11 +4844,19 @@ async function initAuth() {
   }
   ACC.accounts = !!(d && d.accounts);
   ACC.google = !!(d && d.google);
+  try {
+    const st = await api("/api/status");
+    RS.enabled = !!st.research;
+  } catch {
+    RS.enabled = false;
+  }
   if (d && d.user) {
     await enterAccount(d.user, login === "ok");
+    refreshResearch();
     return;
   }
   renderAcct();
+  refreshResearch();
   if (login && login !== "ok") {
     showAuth();
     const m = $("authMsg");
