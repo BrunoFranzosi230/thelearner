@@ -9,6 +9,14 @@ try {
 }
 const PT = JSON.parse(document.getElementById("ptData").textContent);
 function T(en, v) {
+  if (LANG === "pt" && !PT[en] && !v && typeof en === "string") {
+    // messages with a number inside, e.g. from the server: "… your 5 AI searches …"
+    const m = en.match(/\d+/);
+    if (m) {
+      const k = en.replace(m[0], "{n}");
+      if (PT[k]) return PT[k].replace("{n}", m[0]);
+    }
+  }
   let s = LANG === "pt" && PT[en] ? PT[en] : en;
   if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
   return s;
@@ -5099,6 +5107,16 @@ function applyLang() {
     if (!$("pano").hidden && cur.tries) renderPanorama(Math.min(3, cur.tries));
   }
   if (!$("breakCard").hidden) showBreak(true);
+  // things drawn by code rather than fixed page text
+  paintSound();
+  $("soundBtn").setAttribute("aria-label", T(SFX.on ? "Sound on" : "Sound off"));
+  paintTheme();
+  renderAcct();
+  authTab(!!$("authForm").dataset.reg);
+  paintResearch();
+  paintLinkCount();
+  if (PV.paper || PV.key || $("gabText").value.trim()) renderProva();
+  requestAnimationFrame(placeSegThumbs);
 }
 
 /* ---------------- accounts and sync ---------------- */
