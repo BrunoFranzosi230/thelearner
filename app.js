@@ -4806,6 +4806,31 @@ document.addEventListener("click", (e) => {
     $("acctBtn").setAttribute("aria-expanded", "false");
   }
 });
+$("acctDel").addEventListener("click", () => {
+  $("acctDelAsk").hidden = !$("acctDelAsk").hidden;
+});
+$("acctDelYes").addEventListener("click", async () => {
+  try {
+    await api("/api/auth", { method: "POST", body: { action: "delete" } });
+    const uid = ACC.user && ACC.user.id;
+    if (uid) {
+      try {
+        localStorage.removeItem("aprecall.v2.u." + uid);
+        localStorage.removeItem("aprecall.lib.v2.u." + uid);
+        localStorage.removeItem("thelearner.merged." + uid);
+        localStorage.removeItem("thelearner.who");
+      } catch {
+        /* storage may be blocked */
+      }
+    }
+    $("acctMenu").hidden = true;
+    $("acctDelAsk").hidden = true;
+    signedOut(false);
+    toast(T("Your account was deleted."));
+  } catch (e) {
+    toast(T(e.message || "Something went wrong. Try again."));
+  }
+});
 $("acctSyncNow").addEventListener("click", () => {
   push().catch(noop);
 });

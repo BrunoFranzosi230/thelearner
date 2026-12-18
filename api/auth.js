@@ -5,7 +5,7 @@
 // POST /api/auth {action:"logout"}    -> sign out
 import {
   route, checkWrite, readJson, HttpError, redis, rateLimit, clientIp, storageReady, googleReady,
-  currentUser, startSession, endSession, saveUser, getUser, publicUser, hashPassword, checkPassword, randomToken,
+  currentUser, requireUser, startSession, endSession, saveUser, getUser, publicUser, hashPassword, checkPassword, randomToken,
 } from "./_lib.js";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
@@ -58,6 +58,17 @@ async function login(req, res, body) {
   res.status(200).json({ user: publicUser(user) });
 }
 
+// Deletes the account and everything stored for it (LGPD / GDPR right to erasure).
+async function removeAccount(req, res) {
+  const user = await requireUser(req);
+  await rateLimit("delete", user.id, 5, 3600);
+  const keys = [`user:${user.id}`, `email:${user.email}`, `prog:${user.id}:s`, `prog:${user.id}:l`, `prog:${user.id}:t`];
+  if (user.google) keys.push(`gsub:${user.google}`);
+  for (const k of keys) await redis(["DEL", k]);
+  await endSession(req, res);
+  res.status(200).json({ user: null, deleted: true });
+}
+
 export default route(async (req, res) => {
   if (req.method === "GET") {
     const user = await currentUser(req);
@@ -68,6 +79,7 @@ export default route(async (req, res) => {
   const body = await readJson(req);
   if (body.action === "register") return register(req, res, body);
   if (body.action === "login") return login(req, res, body);
+  if (body.action === "delete") return removeAccount(req, res);
   if (body.action === "logout") {
     await endSession(req, res);
     return res.status(200).json({ user: null });
