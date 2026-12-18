@@ -1,5 +1,5 @@
 // Offline support: the app page is fetched fresh when online and served from cache when offline.
-const CACHE = "thelearner-v31";
+const CACHE = "thelearner-v32";
 const CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/favicon.svg"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",

@@ -4379,16 +4379,48 @@ function provaKey() {
 function provaKeyText() {
   return $("gabText").value.trim() || (PV.key && PV.key.text) || (PV.parsed && PV.parsed.key) || "";
 }
+/* a chosen file: its name on one line (cut with "…", full name on hover), then what was found in it */
+function fileInfo(el, name, meta, ok) {
+  el.textContent = "";
+  el.classList.add("finfo");
+  const f = document.createElement("span");
+  f.className = "fname";
+  f.textContent = name;
+  f.title = name;
+  const m = document.createElement("span");
+  m.className = "fmeta" + (ok ? " ok" : "");
+  m.textContent = meta;
+  el.append(f, m);
+  if (!REDUCED.matches) {
+    try {
+      el.animate(
+        [
+          { opacity: 0, transform: "translateY(4px) scale(.98)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 460, easing: springEase() },
+      );
+    } catch {
+      /* no animation */
+    }
+  }
+}
+function plainInfo(el, text) {
+  el.classList.remove("finfo");
+  el.textContent = text;
+}
 function renderProva() {
   const p = PV.parsed,
     n = p ? p.qs.length : 0;
   $("provaDrop").classList.toggle("done", n >= 3);
-  $("provaPaperInfo").textContent = PV.paper
-    ? PV.paper.name +
-      (PV.paper.error
-        ? " · " + PV.paper.error
-        : " · " + T(n === 1 ? "{n} question found" : "{n} questions found", { n }))
-    : ".pdf .docx .txt";
+  if (PV.paper)
+    fileInfo(
+      $("provaPaperInfo"),
+      PV.paper.name,
+      PV.paper.error || T(n === 1 ? "{n} question found" : "{n} questions found", { n }),
+      !PV.paper.error && n >= 3,
+    );
+  else plainInfo($("provaPaperInfo"), ".pdf .docx .txt");
   const secs = provaSecs(),
     g = provaKey(),
     gn = g.map.size;
@@ -4404,20 +4436,22 @@ function renderProva() {
     sel.value = String(PV.secPick || 0);
   }
   $("gabDrop").classList.toggle("done", gn > 0);
-  $("provaKeyInfo").textContent = secs.length
-    ? T("The key covers {n} jobs. I picked the one that matches this exam: check it below.", {
-        n: secs.length,
-      })
-    : $("gabText").value.trim()
-      ? T("Pasted answer key: {n} answers.", { n: gn })
-      : PV.key
-        ? PV.key.name +
-          (PV.key.error
-            ? " · " + PV.key.error
-            : " · " + T(gn === 1 ? "{n} answer found" : "{n} answers found", { n: gn }))
-        : p && p.key && gn
-          ? T("Answer key found at the end of the exam file ({n} answers).", { n: gn })
-          : T(".pdf .docx .txt · skip it if the key is at the end of the exam file");
+  const keyEl = $("provaKeyInfo");
+  if (PV.key && !$("gabText").value.trim())
+    fileInfo(
+      keyEl,
+      PV.key.name,
+      secs.length
+        ? T("The key covers {n} jobs. I picked the one that matches this exam: check it below.", {
+            n: secs.length,
+          })
+        : PV.key.error || T(gn === 1 ? "{n} answer found" : "{n} answers found", { n: gn }),
+      !PV.key.error && gn > 0,
+    );
+  else if ($("gabText").value.trim()) plainInfo(keyEl, T("Pasted answer key: {n} answers.", { n: gn }));
+  else if (p && p.key && gn)
+    plainInfo(keyEl, T("Answer key found at the end of the exam file ({n} answers).", { n: gn }));
+  else plainInfo(keyEl, T(".pdf .docx .txt · skip it if the key is at the end of the exam file"));
   $("provaOpts").hidden = n < 3;
 }
 async function takeProva(f, which) {
