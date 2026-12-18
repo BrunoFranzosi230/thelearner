@@ -2699,40 +2699,82 @@ html[data-dir="back"]::view-transition-new(root) {
 ::view-transition-group(topbar) {
   animation: none;
 }
-html[data-chrome="hide"]::view-transition-old(tabbar) {
-  animation: bar-out-down 0.32s var(--ease-out) both;
+/* entering or leaving a full-screen view: move the whole bar (its glass blur too), using translate so the
+   browser's own positioning transform on the group is kept */
+html[data-chrome="hide"]::view-transition-group(tabbar) {
+  animation: bar-out-down 0.42s cubic-bezier(0.4, 0, 0.6, 1) both;
 }
-html[data-chrome="hide"]::view-transition-old(topbar) {
-  animation: bar-out-up 0.28s var(--ease-out) both;
+html[data-chrome="hide"]::view-transition-group(topbar) {
+  animation: bar-out-up 0.38s cubic-bezier(0.4, 0, 0.6, 1) both;
 }
-html[data-chrome="show"]::view-transition-new(tabbar) {
+html[data-chrome="show"]::view-transition-group(tabbar) {
   animation: bar-in-up 0.6s var(--spring-soft) both;
 }
-html[data-chrome="show"]::view-transition-new(topbar) {
+html[data-chrome="show"]::view-transition-group(topbar) {
   animation: bar-in-down 0.5s var(--spring-soft) both;
 }
+html[data-chrome]::view-transition-old(tabbar),
+html[data-chrome]::view-transition-new(tabbar),
+html[data-chrome]::view-transition-old(topbar),
+html[data-chrome]::view-transition-new(topbar) {
+  animation: none;
+}
 @keyframes bar-out-down {
+  60% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
-    transform: translateY(120%) scale(0.96);
+    translate: 0 130%;
+    scale: 0.96;
   }
 }
 @keyframes bar-out-up {
+  60% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
-    transform: translateY(-110%);
+    translate: 0 -110%;
   }
 }
 @keyframes bar-in-up {
   from {
     opacity: 0;
-    transform: translateY(120%) scale(0.96);
+    translate: 0 130%;
+    scale: 0.96;
   }
 }
 @keyframes bar-in-down {
   from {
     opacity: 0;
-    transform: translateY(-110%);
+    translate: 0 -110%;
+  }
+}
+@media (min-width: 900px) {
+  /* on wide screens the tab bar is a side rail, so it slides out to the left and back */
+  html[data-chrome="hide"]::view-transition-group(tabbar) {
+    animation: rail-out 0.48s cubic-bezier(0.4, 0, 0.6, 1) both;
+  }
+  html[data-chrome="show"]::view-transition-group(tabbar) {
+    animation: rail-in 0.65s var(--spring-soft) both;
+  }
+  @keyframes rail-out {
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      translate: -140% 0;
+      scale: 0.97;
+    }
+  }
+  @keyframes rail-in {
+    from {
+      opacity: 0;
+      translate: -140% 0;
+      scale: 0.97;
+    }
   }
 }
 .tabpill {
