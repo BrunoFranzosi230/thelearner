@@ -1917,7 +1917,7 @@ function renderWeek() {
       "-" +
       String(d.getDate()).padStart(2, "0");
     const c = document.createElement("span");
-    c.className = "wday" + (days.has(key) ? " on" : "") + (k === 0 ? " today" : "");
+    c.className = "wday" + (days.has(key) ? " on" : "") + (k === 0 ? " now" : "");
     const l = document.createElement("small");
     l.textContent = d.toLocaleDateString(loc, { weekday: "narrow" });
     const dot = document.createElement("i");

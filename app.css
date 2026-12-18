@@ -3429,11 +3429,11 @@ html.booting .app {
   border-color: transparent;
   box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--good) 70%, transparent);
 }
-.wday.today i {
+.wday.now i {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.wday.today small {
+.wday.now small {
   color: var(--accent);
 }
 .minilist {
@@ -3518,10 +3518,11 @@ html.booting .app {
   }
   #homeMain > .goal {
     grid-area: goal;
-    height: 100%;
+    align-self: stretch;
   }
   #homeMain > .continue {
     grid-area: cont;
+    align-self: stretch;
   }
   #homeMain > #todayCard {
     grid-area: acts;
