@@ -1894,10 +1894,84 @@ function renderHome() {
   $("homeSetSub").textContent = T("{m} of {n} mastered · {d} to review", { m: ds.m, n: ds.n, d: ds.due });
   $("setTitle").textContent = d.name;
   renderSources(d);
+  renderWeek();
+  renderMiniSets();
   $("setWarn").hidden = !(
     d.qs.some((q) => q.o.some((o) => !String(o).trim())) ||
     (!d.gv && d.qs.some((q) => q.src && /[À-ÿ]/.test(q.q + q.o.join(" "))))
   );
+}
+/* wide screens only: the last 7 days you studied, and quick access to your sets */
+function renderWeek() {
+  const days = new Set(S.days || []),
+    box = $("weekDays");
+  box.innerHTML = "";
+  const loc = LANG === "pt" ? "pt-BR" : "en-GB";
+  for (let k = 6; k >= 0; k--) {
+    const d = new Date();
+    d.setDate(d.getDate() - k);
+    const key =
+      d.getFullYear() +
+      "-" +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(d.getDate()).padStart(2, "0");
+    const c = document.createElement("span");
+    c.className = "wday" + (days.has(key) ? " on" : "") + (k === 0 ? " today" : "");
+    const l = document.createElement("small");
+    l.textContent = d.toLocaleDateString(loc, { weekday: "narrow" });
+    const dot = document.createElement("i");
+    dot.textContent = days.has(key) ? "✓" : String(d.getDate());
+    c.append(l, dot);
+    box.appendChild(c);
+  }
+  const sd = streakDays();
+  $("weekStreak").textContent = sd >= 2 ? T("{n} days in a row", { n: sd }) : "";
+}
+function renderMiniSets() {
+  const box = $("miniList");
+  box.innerHTML = "";
+  lists()
+    .slice()
+    .reverse()
+    .slice(0, 4)
+    .forEach((d) => {
+      const ds = deckStats(d),
+        pct = d.qs.length ? Math.round((100 * ds.m) / d.qs.length) : 0;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "minirow" + (d.id === S.deckId ? " on" : "");
+      const cv = document.createElement("span");
+      cv.className = "cover";
+      cv.style.background = coverOf(d);
+      cv.textContent = initialOf(d);
+      const tx = document.createElement("span");
+      tx.className = "mtxt";
+      const nm = document.createElement("b");
+      nm.textContent = d.name;
+      const pr = document.createElement("span");
+      pr.className = "progress";
+      const fill = document.createElement("span");
+      fill.style.width = pct + "%";
+      fill.style.background = "var(--good)";
+      pr.appendChild(fill);
+      tx.append(nm, pr);
+      const pc = document.createElement("small");
+      pc.textContent = pct + "%";
+      b.append(cv, tx, pc);
+      b.addEventListener("click", () => {
+        SFX.play("tap");
+        if (S.deckId !== d.id) {
+          S.deckId = d.id;
+          recent = [];
+          cur = null;
+          save();
+          renderAll();
+        }
+        go("set");
+      });
+      box.appendChild(b);
+    });
 }
 let SEL = null; // set ids picked for deleting, or null when not selecting
 function removeDecks(ids) {

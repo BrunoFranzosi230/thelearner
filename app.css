@@ -3386,6 +3386,204 @@ html.booting .app {
   }
 }
 
+/* ---------- wide screens: use the room ---------- */
+#homeMain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.deskonly {
+  display: none;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.wday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.wday i {
+  font-style: normal;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border: 1px solid var(--glass-line);
+  transition: transform 0.5s var(--spring);
+}
+.wday.on i {
+  background: var(--good);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--good) 70%, transparent);
+}
+.wday.today i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wday.today small {
+  color: var(--accent);
+}
+.minilist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.minirow {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    transform 0.5s var(--spring);
+}
+.minirow:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border-color: var(--glass-line);
+}
+.minirow:active {
+  transform: scale(0.98);
+}
+.minirow.on {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.minirow .cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+.minirow .mtxt {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.minirow b {
+  font-family: var(--display);
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.minirow small {
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.minisets h2 .linkbtn,
+.weekcard h2 small {
+  font-size: 13px;
+}
+@media (min-width: 1100px) {
+  .views,
+  .topbar {
+    max-width: 1120px;
+  }
+  .deskonly {
+    display: flex;
+  }
+  /* home: two columns */
+  #homeMain {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas: "hero hero" "cont goal" "acts week" "sets week";
+    align-items: start;
+    gap: 16px 18px;
+  }
+  #homeMain > .hero {
+    grid-area: hero;
+  }
+  #homeMain > .goal {
+    grid-area: goal;
+    height: 100%;
+  }
+  #homeMain > .continue {
+    grid-area: cont;
+  }
+  #homeMain > #todayCard {
+    grid-area: acts;
+  }
+  #homeMain > .weekcard {
+    grid-area: week;
+  }
+  #homeMain > .minisets {
+    grid-area: sets;
+  }
+  /* sets: the list across the top, the ways to add a set in two columns */
+  #vSets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  #vSets > .setshead,
+  #vSets > .selbar,
+  #vSets > .sets {
+    grid-column: 1/-1;
+  }
+  .sets {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+  /* one set: numbers on top, the panels side by side */
+  #vSet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+    gap: 18px;
+  }
+  #vSet > :not(.panel) {
+    grid-column: 1/-1;
+  }
+  #vSet > .panel {
+    grid-column: 1;
+  }
+  #vSet > #topicsPanel {
+    grid-column: 2;
+    grid-row: span 3;
+  }
+  #vSet > #srcBox {
+    grid-column: 1/-1;
+  }
+  /* progress */
+  #vProgress {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+    gap: 18px;
+  }
+  #vProgress > .vtitle {
+    grid-column: 1/-1;
+  }
+  #vProgress > #progressPanel {
+    grid-column: 1/-1;
+  }
+}
+
 /* ---------- premium motion ---------- */
 .tab svg {
   transform-origin: 50% 60%;
