@@ -1475,6 +1475,7 @@ let VIEW = "home";
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const VIEW_ORDER = { auth: -1, home: 0, sets: 1, set: 2, study: 3, done: 3, exam: 3, progress: 4 };
 if (document.startViewTransition) document.documentElement.classList.add("vt");
+const FULL_VIEWS = new Set(["study", "done", "exam", "auth"]);
 function go(v, opts) {
   if (!VIEWS[v]) v = "home";
   if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
@@ -1487,12 +1488,18 @@ function go(v, opts) {
   ) {
     const from = VIEW_ORDER[VIEW] ?? 0,
       to = VIEW_ORDER[v] ?? 0;
-    document.documentElement.dataset.dir = to > from ? "fwd" : to < from ? "back" : "";
+    const root = document.documentElement;
+    root.dataset.dir = to > from ? "fwd" : to < from ? "back" : "";
+    // entering or leaving a full-screen view: the tab bar and top bar slide away (or back) instead of freezing on top
+    const full = FULL_VIEWS.has(v),
+      wasFull = document.body.classList.contains("in-study");
+    if (full !== wasFull) root.dataset.chrome = full ? "hide" : "show";
     const vt = document.startViewTransition(() => goNow(v, opts));
     vt.ready.catch(noop);
     vt.updateCallbackDone.catch(noop);
     vt.finished.catch(noop).finally(() => {
-      delete document.documentElement.dataset.dir;
+      delete root.dataset.dir;
+      delete root.dataset.chrome;
     });
     return;
   }
@@ -1580,7 +1587,7 @@ function goNow(v, opts) {
   Object.entries(VIEWS).forEach(([k, id]) => {
     $(id).hidden = k !== v;
   });
-  document.body.classList.toggle("in-study", v === "study" || v === "done" || v === "exam" || v === "auth");
+  document.body.classList.toggle("in-study", FULL_VIEWS.has(v));
   const tabFor = v === "set" ? "sets" : v === "done" || v === "exam" ? "study" : v;
   document.querySelectorAll(".tab").forEach((a) => {
     if (a.dataset.view === tabFor) {
