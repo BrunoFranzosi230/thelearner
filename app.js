@@ -762,8 +762,28 @@ function gain(n, el) {
     }, 350);
   }
 }
+function rollNumber(el, to) {
+  const from = Number(el.dataset.v ?? to);
+  el.dataset.v = to;
+  if (from === to || REDUCED.matches) {
+    el.textContent = to.toLocaleString();
+    return;
+  }
+  const t0 = performance.now(),
+    dur = 650;
+  el.classList.remove("bump");
+  el.getBoundingClientRect();
+  el.classList.add("bump");
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur),
+      e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * e).toLocaleString();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function renderXP() {
-  document.querySelectorAll(".xpN").forEach((e) => (e.textContent = (S.xp || 0).toLocaleString()));
+  document.querySelectorAll(".xpN").forEach((e) => rollNumber(e, S.xp || 0));
   document.querySelectorAll(".lvN").forEach((e) => (e.textContent = levelOf(S.xp)));
   $("xpPill").title = T("Level {n}", { n: levelOf(S.xp) }) + " · " + T("{n} XP", { n: S.xp || 0 });
   $("combo").hidden = combo < 2;
@@ -1452,8 +1472,51 @@ const VIEWS = {
   progress: "vProgress",
 };
 let VIEW = "home";
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
+const VIEW_ORDER = { auth: -1, home: 0, sets: 1, set: 2, study: 3, done: 3, exam: 3, progress: 4 };
+if (document.startViewTransition) document.documentElement.classList.add("vt");
 function go(v, opts) {
   if (!VIEWS[v]) v = "home";
+  if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
+  if (
+    v !== VIEW &&
+    document.startViewTransition &&
+    !REDUCED.matches &&
+    !(opts && opts.instant) &&
+    document.visibilityState === "visible"
+  ) {
+    const from = VIEW_ORDER[VIEW] ?? 0,
+      to = VIEW_ORDER[v] ?? 0;
+    document.documentElement.dataset.dir = to > from ? "fwd" : to < from ? "back" : "";
+    const vt = document.startViewTransition(() => goNow(v, opts));
+    vt.ready.catch(noop);
+    vt.updateCallbackDone.catch(noop);
+    vt.finished.catch(noop).finally(() => {
+      delete document.documentElement.dataset.dir;
+    });
+    return;
+  }
+  goNow(v, opts);
+}
+function placeTabPill() {
+  const pill = $("tabPill"),
+    nav = $("tabs");
+  if (!pill || !nav) return;
+  const cur = nav.querySelector('.tab[aria-current="page"]:not(.tab-play)');
+  nav.classList.add("haspill");
+  if (!cur) {
+    pill.style.opacity = "0";
+    return;
+  }
+  const a = nav.getBoundingClientRect(),
+    b = cur.getBoundingClientRect();
+  pill.style.width = b.width + "px";
+  pill.style.height = b.height + "px";
+  pill.style.transform = `translate(${b.left - a.left}px,${b.top - a.top}px)`;
+  pill.style.opacity = "1";
+}
+window.addEventListener("resize", () => requestAnimationFrame(placeTabPill));
+function goNow(v, opts) {
   if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
   VIEW = v;
   Object.entries(VIEWS).forEach(([k, id]) => {
@@ -1465,6 +1528,15 @@ function go(v, opts) {
     if (a.dataset.view === tabFor) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  const el = $(VIEWS[v]);
+  if (el && !REDUCED.matches) {
+    el.classList.remove("entering");
+    el.getBoundingClientRect();
+    el.classList.add("entering");
+    clearTimeout(el._ent);
+    el._ent = setTimeout(() => el.classList.remove("entering"), 900);
+  }
+  requestAnimationFrame(placeTabPill);
   if (["home", "sets", "set", "progress"].includes(v)) {
     try {
       history.replaceState(null, "", "#" + v);
@@ -1654,7 +1726,7 @@ function renderSetList() {
   lists()
     .slice()
     .reverse()
-    .forEach((d) => {
+    .forEach((d, idx) => {
       const ds = deckStats(d),
         pct = d.qs.length ? Math.round((100 * ds.m) / d.qs.length) : 0;
       const b = document.createElement("button");
@@ -1662,6 +1734,7 @@ function renderSetList() {
       b.className =
         "card setcard" + (d.id === S.deckId && !SEL ? " on" : "") + (SEL && SEL.has(d.id) ? " sel" : "");
       b.setAttribute("aria-pressed", SEL ? String(SEL.has(d.id)) : "false");
+      b.style.setProperty("--i", Math.min(idx, 8));
       b.innerHTML = `<span class="top"><span class="pick" aria-hidden="true">${SEL && SEL.has(d.id) ? "✓" : ""}</span><span class="cover" style="background:${coverOf(d)}">${esc(initialOf(d))}</span><b>${esc(d.name)}${d.kind === "exam" ? `<span class="tag">${T("Exam")}</span>` : ""}</b></span>
       <span class="progress"><span style="width:${pct}%;background:var(--good)"></span></span>
       <span class="meta"><span>${T("{n} questions", { n: d.qs.length })}</span><span>${T("{p}% mastered", { p: pct })}</span></span>`;
@@ -1786,6 +1859,7 @@ function next() {
     b.className = "opt";
     b.id = "opt" + k;
     b.dataset.j = j;
+    b.style.setProperty("--i", k);
     b.innerHTML = `<span class="k">${k + 1}</span><span>${esc(q.o[j])}</span>`;
     b.addEventListener("click", () => choose(j));
     box.appendChild(b);
@@ -1796,9 +1870,17 @@ function next() {
   if (cur.flash) {
     cur.typed = false;
     cur.phase = "flip";
+    const card = $("flashCard");
+    card.style.transition = "none";
+    card.classList.remove("flipped");
+    card.getBoundingClientRect();
+    card.style.transition = "";
+    $("flashAns").textContent = "";
+    $("flashWhy").textContent = "";
     $("flashFront").hidden = false;
-    $("flashBack").hidden = true;
-    $("flashCard").classList.remove("flipped");
+    $("flashBack").hidden = false;
+    $("flashBack").setAttribute("aria-hidden", "true");
+    $("flashFront").removeAttribute("aria-hidden");
   }
   $("flash").hidden = !cur.flash;
   $("flashKeys").hidden = !cur.flash;
@@ -1906,6 +1988,7 @@ function correctFlow(typed) {
     S.sess.first++;
     cur.wasTyped = typed && !cur.usedChoices;
     SFX.play("correct");
+    buzz(14);
     bumpCombo();
     gain(cur.wasTyped ? 15 : 10, el);
     $("verdict").textContent = T(
@@ -1965,9 +2048,10 @@ function flipCard() {
   $("flashAns").textContent = ans.join(" · ");
   const f = factOf(q, cur.i);
   $("flashWhy").textContent = f && f !== ans.join(" · ") ? f : "";
-  $("flashFront").hidden = true;
-  $("flashBack").hidden = false;
+  $("flashFront").setAttribute("aria-hidden", "true");
+  $("flashBack").removeAttribute("aria-hidden");
   $("flashCard").classList.add("flipped");
+  buzz(8);
   cur.phase = "flashrate";
   SFX.play("swoosh");
   $("verdict").textContent = T("How well did you know it?");
@@ -2447,6 +2531,7 @@ function showExamQ() {
     const b = document.createElement("button");
     b.className = "opt";
     b.id = "ex" + k;
+    b.style.setProperty("--i", k);
     const lab = EX.full ? (q.ce ? (j ? "E" : "C") : String.fromCharCode(65 + j)) : k + 1;
     b.innerHTML = `<span class="k">${lab}</span><span>${esc(q.o[j])}</span>`;
     b.addEventListener("click", () => {
@@ -3799,9 +3884,12 @@ async function runResearch() {
   RS.busy = true;
   paintResearch();
   msg.className = "status";
-  msg.textContent = T("Searching the web and writing questions… this can take up to a minute.");
+  msg.textContent = T("Reading Wikipedia and writing questions… this can take up to a minute.");
   try {
-    const d = await api("/api/research", { method: "POST", body: { prompt, n: +$("aiN").value } });
+    const d = await api("/api/research", {
+      method: "POST",
+      body: { prompt, n: +$("aiN").value, lang: LANG },
+    });
     RS.left = d.left;
     const name = d.title || prompt.slice(0, 60),
       deckId = "a" + Date.now().toString(36);
@@ -4925,8 +5013,9 @@ renderAll();
 next();
 {
   const h = (location.hash || "").slice(1);
-  go(["sets", "set", "progress"].includes(h) ? h : "home");
+  go(["sets", "set", "progress"].includes(h) ? h : "home", { instant: true });
 }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTabPill).catch(noop);
 checkAI().catch(noop);
 authTab(false);
 initAuth().catch(noop);

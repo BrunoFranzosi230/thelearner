@@ -18,6 +18,7 @@ A revision site that adapts to the student:
 - **Flashcards.** Pick Flashcards under "Answer by": think of the answer, flip the card, then tap Didn't know, Almost or Knew it. Your rating feeds the same spaced repetition.
 - **Study a topic from the web.** Type a topic in Sets and pick Wikipedia articles (Portuguese or English). They become study material like an uploaded file: questions, flashcards and hints. Free, no key needed.
 - **Delete several sets at once.** In Sets, tap **Select to delete**, pick the sets (or **Select all**) and confirm.
+- **Smooth motion.** Spring animations in the spirit of SwiftUI: screens slide in the direction you move, cards and options arrive one after another, buttons give under your finger and spring back, the tab highlight glides, flashcards flip in 3D and XP counts up. Everything respects the system's "reduce motion" setting.
 - **App layout.** Home, Sets, Study and Progress tabs (bottom bar on phones, side rail on computers), a page per study set with a Start button, full-screen study mode with a bottom answer sheet, and an original mascot.
 
 - **Mock exams.** Timed, mixed-topic tests with no hints. The report shows the score, results by topic, comparison with the last attempt and the questions to review. Missed questions return first in practice. Scores are practice estimates, not official grades.
@@ -59,17 +60,16 @@ cd thelearner
 vercel --prod
 ```
 
-## Optional: AI web research (5 a day per account)
+## Optional: study a topic with AI (free with Gemini, 5 a day per account)
 
-Signed-in students can write a request (for example "15 questions on the LDB, articles 58 to 60"). Claude searches the web, reads a few pages and writes questions with hints, notes and the sources it used. Each account gets **5 AI searches a day** (the day turns at midnight Brasília time); failed searches don't count. Everything else in the app stays free and unlimited, and guests don't get AI.
+Signed-in students write a request (for example "15 questions on the LDB, articles 58 to 60"). The server reads the matching Wikipedia articles and an AI model writes questions with hints, notes and the sources used. Each account gets **5 AI requests a day** (the day turns at midnight Brasília time); failed requests don't count. Guests don't get AI, and everything else stays free and unlimited.
 
-To switch it on (accounts must be on first):
+To switch it on (accounts must be on first), add one of these in Vercel as a **Sensitive** variable and redeploy:
 
-1. Create an API key at console.anthropic.com. This is pay-per-use API billing, separate from a Claude.ai subscription. Set a monthly spend limit there.
-2. In Vercel, add the environment variable `ANTHROPIC_API_KEY`. Optional: `AI_DAILY_LIMIT` (default 5) and `ANTHROPIC_MODEL` (default `claude-haiku-5-5`).
-3. Redeploy.
+- `GEMINI_API_KEY`: free key from Google AI Studio (aistudio.google.com → Get API key). No card needed. On the free tier Google may use the requests to improve its products; the privacy page says so. Optional: `GEMINI_MODEL` (default `gemini-3.5-flash`, falls back to `gemini-3.1-flash-lite`).
+- or `ANTHROPIC_API_KEY`: paid Claude API, which also searches the open web. Optional: `ANTHROPIC_MODEL`.
 
-Each search uses at most 3 web searches and 2 page reads with the smallest model, so it costs a few US cents.
+Optional: `AI_DAILY_LIMIT` (default 5).
 
 ## Accounts and sync (optional, free)
 
@@ -102,7 +102,7 @@ Report a problem privately to the repository owner rather than in a public issue
 
 - `index.html`, `app.js`, `app.css`: the app.
 - `api/status.js`: tells the page whether AI is switched on.
-- `api/research.js`: optional AI web research, 5 a day per signed-in student.
+- `api/research.js`: optional AI study helper (Gemini or Claude), 5 a day per signed-in student.
 - `api/auth.js`, `api/google.js`, `api/progress.js`, `api/_lib.js`: accounts, Google sign-in and progress sync.
 - `manifest.webmanifest`, `sw.js`: let it install on a phone home screen and work offline.
 - `icons/`, `favicon.svg`: the app icon (`icons/icon.svg` is the editable master).

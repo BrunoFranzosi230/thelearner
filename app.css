@@ -2475,9 +2475,342 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.7;
 }
 
+/* ================= motion: SwiftUI-style springs ================= */
+:root {
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017 20.4%,
+    1.051 24.1%,
+    1.056 27.8%,
+    1.035 35.6%,
+    1.01 44.5%,
+    0.997 56.5%,
+    1.001 80%,
+    1
+  );
+  --spring-soft: linear(
+    0,
+    0.006,
+    0.025 2.8%,
+    0.101 6.1%,
+    0.539 18.9%,
+    0.721 25.3%,
+    0.849 31.5%,
+    0.937 38.1%,
+    0.968 41.8%,
+    0.991 45.7%,
+    1.006 50.1%,
+    1.015 55%,
+    1.017 63.9%,
+    1.001
+  );
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+    --spring-soft: cubic-bezier(0.22, 1.15, 0.36, 1);
+  }
+}
+.btn,
+.opt,
+.setcard,
+.continue,
+.iconbtn,
+.acct,
+.tab,
+.drop,
+.webhit {
+  transition:
+    transform 0.5s var(--spring),
+    box-shadow 0.25s var(--ease-out),
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.btn:active:not(:disabled),
+.iconbtn:active,
+.acct:active,
+.tab:active,
+.webhit:active {
+  transform: scale(0.95);
+  transition-duration: 0.09s;
+  transition-timing-function: var(--ease-out);
+}
+.opt:active:not(:disabled),
+.setcard:active,
+.continue:active {
+  transform: translateY(3px) scale(0.98);
+  transition-duration: 0.09s;
+  transition-timing-function: var(--ease-out);
+}
+.btn.primary:active:not(:disabled),
+.btn.ghost:active:not(:disabled),
+.btn.danger:active:not(:disabled) {
+  transform: translateY(2px) scale(0.96);
+  transition-duration: 0.09s;
+  transition-timing-function: var(--ease-out);
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled):not(:active),
+  .setcard:hover:not(:active),
+  .continue:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+  .opt:hover:not(:disabled):not(:active) {
+    transform: translateY(-2px);
+  }
+}
+.opt.right {
+  animation: pop 0.6s var(--spring);
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.opt.out {
+  animation: shake 0.45s var(--ease-out);
+}
+.opt.dim {
+  opacity: 0.55;
+  transform: scale(0.985);
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.view.entering > * {
+  animation: item-in 0.6s var(--spring-soft) both;
+}
+.view.entering > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.view.entering > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.view.entering > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.view.entering > *:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.view.entering > *:nth-child(6) {
+  animation-delay: 0.2s;
+}
+.view.entering > *:nth-child(n + 7) {
+  animation-delay: 0.24s;
+}
+.view.entering .setcard {
+  animation: item-in 0.6s var(--spring-soft) both;
+  animation-delay: calc(0.06s + var(--i, 0) * 0.045s);
+}
+.opts .opt {
+  animation: item-in 0.55s var(--spring-soft) both;
+  animation-delay: calc(var(--i, 0) * 0.05s);
+}
+.opts .opt.right,
+.opts .opt.out {
+  animation-delay: 0s;
+}
+.qenter {
+  animation: item-in 0.45s var(--spring-soft);
+}
+.view {
+  animation: none;
+}
+html:not(.vt) .view:not([hidden]) {
+  animation: vin 0.35s var(--spring-soft);
+}
+::view-transition-old(root) {
+  animation: vt-out 0.22s var(--ease-out) both;
+}
+::view-transition-new(root) {
+  animation: vt-in 0.5s var(--spring-soft) both;
+}
+html[data-dir="fwd"]::view-transition-old(root) {
+  animation-name: vt-out-l;
+}
+html[data-dir="fwd"]::view-transition-new(root) {
+  animation-name: vt-in-r;
+}
+html[data-dir="back"]::view-transition-old(root) {
+  animation-name: vt-out-r;
+}
+html[data-dir="back"]::view-transition-new(root) {
+  animation-name: vt-in-l;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+}
+@keyframes vt-out-l {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes vt-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes vt-out-r {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes vt-in-l {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+.tabs {
+  view-transition-name: tabbar;
+  isolation: isolate;
+}
+.topbar {
+  view-transition-name: topbar;
+}
+::view-transition-group(tabbar),
+::view-transition-group(topbar) {
+  animation: none;
+}
+.tabpill {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.55s var(--spring),
+    width 0.55s var(--spring),
+    height 0.55s var(--spring),
+    opacity 0.2s;
+}
+.tabs.haspill .tab[aria-current="page"]:not(.tab-play) {
+  background: transparent;
+}
+.tab svg {
+  transition: transform 0.5s var(--spring);
+}
+.tab[aria-current="page"] svg {
+  transform: translateY(-1px) scale(1.08);
+}
+.sheet:has(.verdict.good),
+.sheet:has(.verdict.ask) {
+  animation: sheetup 0.6s var(--spring-soft);
+}
+@keyframes sheetup {
+  from {
+    transform: translateY(105%);
+  }
+}
+.acctmenu:not([hidden]) {
+  animation: menu-in 0.45s var(--spring) both;
+  transform-origin: top right;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(-6px);
+  }
+}
+details[open] > :not(summary) {
+  animation: item-in 0.4s var(--spring-soft);
+}
+.flashwrap {
+  perspective: 1400px;
+}
+.flashcard {
+  display: grid;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.75s var(--spring-soft),
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+.flashcard.flipped {
+  transform: rotateY(180deg);
+}
+.flashcard .fface {
+  grid-area: 1/1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  align-self: center;
+}
+.flashcard .fface.back {
+  transform: rotateY(180deg);
+}
+.flashcard:active:not(.flipped) {
+  transform: scale(0.97);
+  transition-duration: 0.09s;
+}
+.progress span {
+  transition: width 0.7s var(--spring);
+}
+.ring-fg {
+  transition: stroke-dashoffset 0.9s var(--spring-soft);
+}
+.xpN,
+#comboN {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.bump {
+  animation: bump 0.5s var(--spring);
+}
+@keyframes bump {
+  40% {
+    transform: scale(1.25);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .flashcard.flipped,
+  .flashcard .fface.back {
+    transform: none;
+  }
+  .flashcard.flipped .fface:not(.back),
+  .flashcard:not(.flipped) .fface.back {
+    visibility: hidden;
   }
 }
