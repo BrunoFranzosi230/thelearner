@@ -399,6 +399,14 @@ function record(i, result) {
     S.days.push(today());
     if (S.days.length > 400) S.days.shift();
   }
+  S.dayN ||= {};
+  S.dayN[today()] = (S.dayN[today()] || 0) + 1;
+  const dk = Object.keys(S.dayN);
+  if (dk.length > 400) {
+    dk.sort((a, b) => a.localeCompare(b))
+      .slice(0, dk.length - 400)
+      .forEach((k) => delete S.dayN[k]);
+  }
   save();
 }
 
@@ -3025,6 +3033,185 @@ $("exEnd").addEventListener("click", () => finishExam(false));
 function boxColor(b) {
   return ["var(--b0)", "var(--b1)", "var(--b2)", "var(--b3)", "var(--b4)", "var(--b5)", "var(--b5)"][b];
 }
+
+/* ---------- study calendar: days you studied, days you missed ---------- */
+let CAL = null; // first day of the month on show
+function dayKey(d) {
+  return (
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0")
+  );
+}
+function bestStreak() {
+  const keys = [...new Set(S.days || [])].sort((a, b) => a.localeCompare(b));
+  let best = 0,
+    run = 0,
+    prev = null;
+  keys.forEach((k) => {
+    const d = new Date(k + "T12:00:00");
+    run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  });
+  return best;
+}
+function renderCalendar(dir) {
+  const loc = LANG === "pt" ? "pt-BR" : "en-GB",
+    mondayFirst = LANG !== "pt";
+  if (!CAL) {
+    const n = new Date();
+    CAL = new Date(n.getFullYear(), n.getMonth(), 1);
+  }
+  const days = new Set(S.days || []),
+    counts = S.dayN || {},
+    todayK = today();
+  const first = [...days].sort((a, b) => a.localeCompare(b))[0] || todayK; // days before you started don't count as missed
+  const target = Math.max(1, dailyTarget);
+  $("calTitle").textContent = CAL.toLocaleDateString(loc, { month: "long", year: "numeric" }).replace(
+    /^./,
+    (c) => c.toUpperCase(),
+  );
+  const wk = $("calWk");
+  wk.innerHTML = "";
+  for (let k = 0; k < 7; k++) {
+    const d = new Date(2024, 0, (mondayFirst ? 1 : 7) + k);
+    const s = document.createElement("span");
+    s.textContent = d.toLocaleDateString(loc, { weekday: "narrow" });
+    wk.appendChild(s);
+  }
+  const grid = $("calGrid");
+  grid.innerHTML = "";
+  const lead = (CAL.getDay() - (mondayFirst ? 1 : 0) + 7) % 7;
+  const nDays = new Date(CAL.getFullYear(), CAL.getMonth() + 1, 0).getDate();
+  for (let k = 0; k < lead; k++) {
+    const e = document.createElement("span");
+    e.className = "cday c-blank";
+    grid.appendChild(e);
+  }
+  let monthN = 0;
+  for (let d = 1; d <= nDays; d++) {
+    const date = new Date(CAL.getFullYear(), CAL.getMonth(), d),
+      key = dayKey(date),
+      n = counts[key] || 0;
+    const state = dayState(key, days.has(key), n >= target, todayK, first);
+    if (state === "done" || state === "goal") monthN++;
+    grid.appendChild(calDay(date, d, state, n, target, key === todayK, loc));
+  }
+  const isThis = CAL.getFullYear() === new Date().getFullYear() && CAL.getMonth() === new Date().getMonth();
+  $("calNext").disabled = isThis;
+  $("calToday").hidden = isThis;
+  $("calMonthN").textContent = monthN;
+  $("calMonthTxt").textContent = T(monthN === 1 ? "day this month" : "days this month");
+  $("calStreak").textContent = streakDays();
+  $("calBest").textContent = bestStreak();
+  $("calInfo").textContent = "";
+  if (dir && !REDUCED.matches) {
+    try {
+      grid.animate(
+        [
+          { opacity: 0, transform: `translateX(${dir * 40}px)` },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 520, easing: springEase() },
+      );
+    } catch {
+      /* no animation */
+    }
+    [...grid.children].forEach((c, k) => {
+      try {
+        c.animate(
+          [
+            { transform: "scale(.7)", opacity: 0 },
+            { transform: "none", opacity: 1 },
+          ],
+          { duration: 420, delay: Math.min(k, 40) * 8, easing: springEase(), fill: "backwards" },
+        );
+      } catch {
+        /* no animation */
+      }
+    });
+  }
+}
+function dayState(key, studied, goalMet, todayK, first) {
+  if (studied) return goalMet ? "goal" : "done";
+  if (key === todayK) return "pending";
+  if (key > todayK) return "future";
+  return key >= first ? "miss" : "before";
+}
+function calDay(date, d, state, n, target, isToday, loc) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cday c-" + state;
+  b.textContent = d;
+  b.setAttribute("role", "gridcell");
+  if (isToday) b.classList.add("c-now");
+  if (state === "done" || state === "goal")
+    b.style.setProperty("--lvl", Math.min(1, 0.45 + (n / target) * 0.55).toFixed(2));
+  const label = date.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }),
+    what = calWhat(state, n);
+  b.setAttribute("aria-label", label + ": " + what);
+  b.title = what;
+  b.addEventListener("click", () => {
+    $("calGrid")
+      .querySelectorAll(".cday.c-sel")
+      .forEach((x) => x.classList.remove("c-sel"));
+    b.classList.add("c-sel");
+    $("calInfo").textContent = label.replace(/^./, (c) => c.toUpperCase()) + " · " + what;
+    SFX.play("tap");
+  });
+  return b;
+}
+function calWhat(state, n) {
+  if (state === "goal") return T("{n} questions · goal met", { n });
+  if (state === "done") return n ? T(n === 1 ? "1 question" : "{n} questions", { n }) : T("Studied");
+  if (state === "miss") return T("Didn't study");
+  if (state === "pending") return T("Today: not studied yet");
+  if (state === "future") return T("Still to come");
+  return T("Before you started");
+}
+function moveCal(step) {
+  CAL = new Date(CAL.getFullYear(), CAL.getMonth() + step, 1);
+  const n = new Date();
+  if (CAL > new Date(n.getFullYear(), n.getMonth(), 1)) CAL = new Date(n.getFullYear(), n.getMonth(), 1);
+  renderCalendar(step);
+  SFX.play("tap");
+  buzz(6);
+}
+$("calPrev").addEventListener("click", () => moveCal(-1));
+$("calNext").addEventListener("click", () => moveCal(1));
+$("calToday").addEventListener("click", () => {
+  const n = new Date();
+  const step = CAL < new Date(n.getFullYear(), n.getMonth(), 1) ? 1 : -1;
+  CAL = null;
+  renderCalendar(step);
+});
+{
+  // swipe left or right on the calendar to change month
+  let sx = null;
+  $("calGrid").addEventListener(
+    "pointerdown",
+    (e) => {
+      sx = e.clientX;
+    },
+    { passive: true },
+  );
+  $("calGrid").addEventListener(
+    "pointerup",
+    (e) => {
+      if (sx == null) return;
+      const dx = e.clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 50) {
+        if (dx < 0 && !$("calNext").disabled) moveCal(1);
+        else if (dx > 0) moveCal(-1);
+      }
+    },
+    { passive: true },
+  );
+}
 function renderSide() {
   const qs = deck().qs,
     st = stats(),
@@ -3050,6 +3237,7 @@ function renderSide() {
   if (S.daily.date !== today()) S.daily = { date: today(), n: 0 };
   const capacity = Math.round((S.minutes || 30) * 2); // about 30 seconds per question
   dailyTarget = capacity;
+  renderCalendar();
   if (S.exam) {
     const t0 = new Date();
     t0.setHours(0, 0, 0, 0);

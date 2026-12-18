@@ -3415,6 +3415,177 @@ html.booting .app {
   }
 }
 
+/* ---------- study calendar ---------- */
+.calhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.calhead h2 {
+  margin: 0;
+}
+.calnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.calnav .iconbtn {
+  width: 36px;
+  height: 36px;
+}
+.calnav .iconbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.calwk,
+.calgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+.calwk span {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.calgrid {
+  touch-action: pan-y;
+}
+.cday {
+  aspect-ratio: 1;
+  max-height: 48px;
+  width: 100%;
+  margin: auto;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    transform 0.45s var(--spring),
+    box-shadow 0.25s,
+    background-color 0.25s;
+}
+.cday.c-blank {
+  cursor: default;
+}
+.cday:hover:not(.c-blank) {
+  transform: scale(1.08);
+}
+.cday:active:not(.c-blank) {
+  transform: scale(0.92);
+}
+.cday.c-done {
+  background: color-mix(in srgb, var(--good) calc(var(--lvl, 0.6) * 100%), transparent);
+  color: #fff;
+}
+.cday.c-goal {
+  background: var(--good);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--good) 80%, transparent);
+}
+.cday.c-goal::after {
+  content: "★";
+  position: absolute;
+  font-size: 9px;
+  transform: translate(12px, -12px);
+  color: #ffd166;
+}
+.cday {
+  position: relative;
+}
+.cday.c-miss {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: color-mix(in srgb, var(--bad) 75%, var(--ink));
+  border-color: color-mix(in srgb, var(--bad) 30%, transparent);
+}
+.cday.c-future,
+.cday.c-before {
+  color: var(--muted);
+  opacity: 0.55;
+}
+.cday.c-pending {
+  border: 1.5px dashed var(--accent);
+}
+.cday.c-now {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cday.c-sel {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.cday:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.calinfo {
+  min-height: 1.3em;
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.callegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.callegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cl {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.cl.l-done {
+  background: color-mix(in srgb, var(--good) 60%, transparent);
+}
+.cl.l-goal {
+  background: var(--good);
+}
+.cl.l-miss {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+}
+.cl.l-now {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.calstats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+  border-top: 1px solid var(--glass-line);
+  padding-top: 12px;
+}
+.calstats b {
+  display: block;
+  font-family: var(--display);
+  font-size: 24px;
+}
+.calstats small {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+
 /* ---------- wide screens: use the room ---------- */
 #homeMain {
   display: flex;
@@ -3674,6 +3845,10 @@ html.booting .app {
   }
   #vProgress > #progressPanel {
     grid-column: 1/-1;
+  }
+  #vProgress > #calCard {
+    grid-column: 2;
+    grid-row: span 2;
   }
 }
 
