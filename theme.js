@@ -3,7 +3,7 @@
   try {
     var t = localStorage.getItem("thelearner.theme");
     if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-  } catch (e) {
-    /* storage may be blocked: follow the device */
+  } catch {
+    document.documentElement.removeAttribute("data-theme"); // storage blocked: follow the device
   }
 })();
