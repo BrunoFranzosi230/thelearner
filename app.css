@@ -3617,6 +3617,56 @@ html.booting .app {
   #vProgress > .vtitle {
     grid-column: 1/-1;
   }
+  /* studying: wider, and a question with supporting text reads like an exam booklet, text left, question right */
+  .studybody {
+    max-width: 960px;
+  }
+  #quizBody:has(> #qCtx:not([hidden])),
+  #exRun:has(> #exCtx:not([hidden])) {
+    max-width: 1240px;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 30px;
+    row-gap: 0;
+    align-items: start;
+  }
+  #quizBody:has(> #qCtx:not([hidden])) > *,
+  #exRun:has(> #exCtx:not([hidden])) > * {
+    grid-column: 2;
+    margin-block-end: 14px;
+  }
+  #quizBody:has(> #qCtx:not([hidden])) > :is(.sessbar, #sessTxt, .qmeta),
+  #exRun:has(> #exCtx:not([hidden])) > :is(.exhead, .hint) {
+    grid-column: 1/-1;
+  }
+  #quizBody > #qCtx:not([hidden]) {
+    grid-column: 1;
+    grid-row: 4 / span 30;
+    position: sticky;
+    top: 14px;
+  }
+  #exRun > #exCtx:not([hidden]) {
+    grid-column: 1;
+    grid-row: 3 / span 30;
+    position: sticky;
+    top: 14px;
+  }
+  #qCtx > div,
+  #exCtx > div {
+    max-height: calc(100vh - 210px);
+  }
+  #quizBody:has(> #qCtx:not([hidden])) .opts,
+  #exRun:has(> #exCtx:not([hidden])) .opts {
+    grid-template-columns: 1fr;
+  }
+  .studybody:has(#exRun) {
+    max-width: 1240px;
+  }
+  #exRun:not(:has(> #exCtx:not([hidden]))) {
+    max-width: 960px;
+    width: 100%;
+    margin-inline: auto;
+  }
   #vProgress > #progressPanel {
     grid-column: 1/-1;
   }
