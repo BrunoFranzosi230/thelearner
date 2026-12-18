@@ -1498,11 +1498,69 @@ function go(v, opts) {
   }
   goNow(v, opts);
 }
+/* light / dark / follow the device */
+const DARK_MQ = window.matchMedia("(prefers-color-scheme: dark)");
+function themeMode() {
+  return document.documentElement.dataset.theme || "auto";
+}
+function themeLabel(m) {
+  if (m === "dark") return T("Theme: dark");
+  if (m === "light") return T("Theme: light");
+  return T("Theme: follows your device");
+}
+function paintTheme() {
+  const m = themeMode(),
+    dark = m === "dark" || (m === "auto" && DARK_MQ.matches);
+  const meta = $("themeColor");
+  if (meta) meta.content = dark ? "#120f26" : "#f4f2ff";
+  $("themeBtn").setAttribute("aria-label", themeLabel(m));
+}
+function setTheme(mode, x, y) {
+  const root = document.documentElement;
+  const apply = () => {
+    if (mode === "auto") delete root.dataset.theme;
+    else root.dataset.theme = mode;
+    try {
+      if (mode === "auto") localStorage.removeItem("thelearner.theme");
+      else localStorage.setItem("thelearner.theme", mode);
+    } catch {
+      /* storage may be blocked */
+    }
+    paintTheme();
+  };
+  if (!document.startViewTransition || REDUCED.matches) {
+    apply();
+    return;
+  }
+  root.classList.add("vt-theme");
+  const vt = document.startViewTransition(apply);
+  vt.updateCallbackDone.catch(noop);
+  vt.ready
+    .then(() => {
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: "cubic-bezier(.22,1,.36,1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    })
+    .catch(noop);
+  vt.finished.catch(noop).finally(() => root.classList.remove("vt-theme"));
+}
+$("themeBtn").addEventListener("click", (e) => {
+  const order = ["auto", "light", "dark"],
+    nextMode = order[(order.indexOf(themeMode()) + 1) % 3];
+  const b = $("themeBtn").getBoundingClientRect();
+  setTheme(nextMode, e.clientX || b.left + b.width / 2, e.clientY || b.top + b.height / 2);
+  SFX.play("tap");
+  buzz(8);
+  toast(themeLabel(nextMode));
+});
+DARK_MQ.addEventListener("change", paintTheme);
 function placeTabPill() {
   const pill = $("tabPill"),
     nav = $("tabs");
   if (!pill || !nav) return;
-  const cur = nav.querySelector('.tab[aria-current="page"]:not(.tab-play)');
+  const cur = nav.querySelector('.tab[aria-current="page"]');
   nav.classList.add("haspill");
   if (!cur) {
     pill.style.opacity = "0";
@@ -1525,8 +1583,15 @@ function goNow(v, opts) {
   document.body.classList.toggle("in-study", v === "study" || v === "done" || v === "exam" || v === "auth");
   const tabFor = v === "set" ? "sets" : v === "done" || v === "exam" ? "study" : v;
   document.querySelectorAll(".tab").forEach((a) => {
-    if (a.dataset.view === tabFor) a.setAttribute("aria-current", "page");
-    else a.removeAttribute("aria-current");
+    if (a.dataset.view === tabFor) {
+      if (!a.hasAttribute("aria-current") && !REDUCED.matches) {
+        a.classList.remove("sym");
+        a.getBoundingClientRect();
+        a.classList.add("sym");
+        setTimeout(() => a.classList.remove("sym"), 750);
+      }
+      a.setAttribute("aria-current", "page");
+    } else a.removeAttribute("aria-current");
   });
   const el = $(VIEWS[v]);
   if (el && !REDUCED.matches) {
@@ -5068,6 +5133,7 @@ if (S.daily.date !== today()) S.daily = { date: today(), n: 0 };
 applyStatic();
 if (!S.mode) S.mode = "mix";
 if (S.xp == null) S.xp = 0;
+paintTheme();
 paintSound();
 $("soundBtn").setAttribute("aria-label", T(SFX.on ? "Sound on" : "Sound off"));
 renderMode();
