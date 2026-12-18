@@ -1203,13 +1203,37 @@ input:disabled {
 .linkbtn {
   background: none;
   border: 0;
-  padding: 0;
-  color: var(--muted);
+  padding: 4px 10px;
+  margin: -4px -10px;
+  border-radius: 999px;
+  color: var(--accent);
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
-  text-decoration: underline;
+  font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.45s var(--spring);
+}
+.linkbtn:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.linkbtn:active {
+  transform: scale(0.95);
+}
+.linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 800;
+}
+a:not(.tab):hover {
+  color: var(--accent-deep);
 }
 .note {
   font-size: 13px;
@@ -3400,6 +3424,10 @@ html.booting .app {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
 }
+.weekcard .week {
+  margin-block: auto;
+  padding-bottom: 8px;
+}
 .wday {
   display: flex;
   flex-direction: column;
@@ -3509,7 +3537,7 @@ html.booting .app {
   #homeMain {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    grid-template-areas: "hero hero" "cont goal" "acts week" "sets week";
+    grid-template-areas: "hero hero" "cont goal" "acts acts" "sets week";
     align-items: start;
     gap: 16px 18px;
   }
@@ -3529,16 +3557,22 @@ html.booting .app {
   }
   #homeMain > .weekcard {
     grid-area: week;
+    align-self: stretch;
   }
   #homeMain > .minisets {
     grid-area: sets;
+    align-self: stretch;
   }
   /* sets: the list across the top, the ways to add a set in two columns */
   #vSets {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
     gap: 18px;
+  }
+  #vSets > .setshead,
+  #vSets > .selbar {
+    align-self: start;
   }
   #vSets > .setshead,
   #vSets > .selbar,
@@ -3574,8 +3608,11 @@ html.booting .app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-auto-flow: row dense;
-    align-items: start;
+    align-items: stretch;
     gap: 18px;
+  }
+  #vProgress > .vtitle {
+    align-self: start;
   }
   #vProgress > .vtitle {
     grid-column: 1/-1;
