@@ -3883,8 +3883,20 @@ async function runResearch() {
   }
   RS.busy = true;
   paintResearch();
-  msg.className = "status";
-  msg.textContent = T("Reading Wikipedia and writing questions… this can take up to a minute.");
+  msg.className = "status busy";
+  const steps = [
+    "Reading Wikipedia…",
+    "Picking the key facts…",
+    "Writing the questions…",
+    "Writing hints for each question…",
+    "Almost ready…",
+  ];
+  let st = 0;
+  msg.textContent = T(steps[0]);
+  const ticker = setInterval(() => {
+    st = Math.min(st + 1, steps.length - 1);
+    msg.textContent = T(steps[st]);
+  }, 7000);
   try {
     const d = await api("/api/research", {
       method: "POST",
@@ -3934,6 +3946,7 @@ async function runResearch() {
     msg.textContent = T(e.message || "Something went wrong. Try again.");
     if (e.status === 429) RS.left = 0;
   }
+  clearInterval(ticker);
   RS.busy = false;
   paintResearch();
 }

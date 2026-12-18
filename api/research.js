@@ -6,7 +6,8 @@
 import { route, checkWrite, readJson, HttpError, redis, requireUser, storageReady } from "./_lib.js";
 
 const DAILY = Math.max(1, Math.min(50, Number.parseInt(process.env.AI_DAILY_LIMIT || "5", 10) || 5));
-const GEMINI_MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.1-flash-lite"].filter(Boolean);
+// Flash-Lite first: it is free and writes a set of questions in seconds; 3.5 Flash is the backup.
+const GEMINI_MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-3.1-flash-lite", "gemini-3.5-flash"].filter(Boolean))];
 const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 const UA = "TheLearner/1.0 (https://learner-the.vercel.app; study app)";
 const WIKI_CUT = /^(refer[êe]ncias|notas|liga[çc][õo]es externas|ver tamb[ée]m|bibliografia|leitura (adicional|complementar)|fontes|references|notes|external links|see also|bibliography|further reading|sources|citations)$/i;
@@ -140,7 +141,7 @@ async function gemini(body, ms = 45000, models = GEMINI_MODELS) {
       }
     }
     last = r.status;
-    if (![404, 429, 503, 504].includes(r.status)) break; // the backup model is tried only for these
+    if (![400, 404, 429, 503, 504].includes(r.status)) break; // the backup model is tried only for these
   }
   if (last === 429 || last === 503 || last === 504) throw new HttpError(503, "The AI is busy right now. Try again in a minute.");
   throw new HttpError(502, `The AI service returned an error (${last}).`);
@@ -180,7 +181,7 @@ async function withGemini(prompt, n, lang) {
       responseSchema: { type: "OBJECT", properties: { queries: { type: "ARRAY", items: { type: "STRING" } } }, required: ["queries"] },
       temperature: 0.2,
     },
-  }, 12000, ["gemini-3.1-flash-lite", ...GEMINI_MODELS]).catch(() => null);
+  }, 12000).catch(() => null);
   const t1 = Date.now();
   const queries = plan && Array.isArray(plan.queries) ? plan.queries.map((q) => clean(q, 80)).filter(Boolean).slice(0, 3) : [];
   const docs = await readWikipedia(queries.length ? queries : fallbackQueries(prompt), lang);
@@ -189,8 +190,8 @@ async function withGemini(prompt, n, lang) {
   const source = docs.map((d, k) => `[Source ${k + 1}: ${d.title}]\n${d.text}`).join("\n\n");
   const result = await gemini({
     contents: [{ role: "user", parts: [{ text: `${QUESTION_RULES}\n\nWrite ${n} questions for this student request:\n<<<\n${prompt}\n>>>\n\nSource text:\n<<<\n${source}\n>>>` }] }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: QUESTION_SCHEMA, temperature: 0.4, maxOutputTokens: 8192 },
-  });
+    generationConfig: { responseMimeType: "application/json", responseSchema: QUESTION_SCHEMA, temperature: 0.4, maxOutputTokens: 6000 },
+  }, 50000);
   console.log("research timing", { lang, planMs: t1 - t0, wikiMs: t2 - t1, writeMs: Date.now() - t2, docs: docs.length });
   return { result, sources: docs.map((d) => ({ url: d.url, title: `Wikipedia · ${d.title}` })) };
 }
