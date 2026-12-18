@@ -3881,11 +3881,19 @@ async function runResearch() {
     $("aiPrompt").focus();
     return;
   }
+  const links = readLinks();
+  if (links.bad) {
+    msg.className = "status err";
+    msg.textContent = T(links.bad);
+    $("aiLinksBox").open = true;
+    $("aiLinks").focus();
+    return;
+  }
   RS.busy = true;
   paintResearch();
   msg.className = "status busy";
   const steps = [
-    "Reading Wikipedia…",
+    links.list.length ? "Opening your links…" : "Reading Wikipedia…",
     "Picking the key facts…",
     "Writing the questions…",
     "Writing hints for each question…",
@@ -3900,7 +3908,7 @@ async function runResearch() {
   try {
     const d = await api("/api/research", {
       method: "POST",
-      body: { prompt, n: +$("aiN").value, lang: LANG },
+      body: { prompt, n: +$("aiN").value, lang: LANG, links: links.list },
     });
     RS.left = d.left;
     const name = d.title || prompt.slice(0, 60),
@@ -3933,6 +3941,8 @@ async function runResearch() {
     cur = null;
     save();
     $("aiPrompt").value = "";
+    $("aiLinks").value = "";
+    paintLinkCount();
     msg.className = "status ok";
     msg.textContent = T("{n} questions ready from the web.", { n: qs.length });
     renderAll();
@@ -3951,6 +3961,39 @@ async function runResearch() {
   paintResearch();
 }
 $("aiGo").addEventListener("click", runResearch);
+function readLinks() {
+  const lines = $("aiLinks")
+    .value.split(/\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const list = [];
+  for (const s of lines) {
+    let u;
+    try {
+      u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+    } catch {
+      return { list, bad: "One of the links isn't a valid web address." };
+    }
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes("."))
+      return { list, bad: "Only public web links (https://…) can be used." };
+    if (!list.includes(u.href)) list.push(u.href);
+  }
+  if (list.length > 3) return { list, bad: "Use at most 3 links." };
+  return { list };
+}
+function paintLinkCount() {
+  const r = readLinks(),
+    el = $("aiLinkCount"),
+    n = r.list.length;
+  el.classList.toggle("err", !!r.bad);
+  el.classList.toggle("ok", !r.bad && n > 0);
+  let txt = "";
+  if (r.bad) txt = T(r.bad);
+  else if (n === 1) txt = T("1 link: the AI reads only this page.");
+  else if (n > 1) txt = T("{n} links: the AI reads only these pages.", { n });
+  el.textContent = txt;
+}
+$("aiLinks").addEventListener("input", paintLinkCount);
 $("aiSignIn").addEventListener("click", () => showAuth());
 
 /* ---------------- study a topic from the web (Wikipedia, free) ---------------- */
@@ -4828,12 +4871,25 @@ function renderAcct() {
             : T("Syncing…");
   }
 }
-function showAuth() {
+function showAuth(instant) {
   $("authForms").hidden = !ACC.accounts;
   $("authOff").hidden = ACC.accounts;
   $("googleBox").hidden = !ACC.google;
   $("authMsg").textContent = "";
-  go("auth");
+  go("auth", instant === true ? { instant: true } : undefined);
+}
+// The page opens behind a short splash until it knows whether to show your sets or the sign-in screen,
+// so the home screen never flashes before the sign-in screen.
+function unboot() {
+  const h = document.documentElement;
+  if (!h.classList.contains("booting")) return;
+  const b = $("boot");
+  h.classList.remove("booting");
+  if (b && !REDUCED.matches) {
+    b.classList.add("leaving");
+    setTimeout(() => b.remove(), 520);
+  } else if (b) b.remove();
+  goNow(VIEW);
 }
 function authTab(reg) {
   $("tabLogin").setAttribute("aria-selected", String(!reg));
@@ -4966,29 +5022,24 @@ async function initAuth() {
       /* optional step: ignore and carry on */
     }
   }
-  let d = null;
-  try {
-    d = await api("/api/auth");
-  } catch {
-    d = null;
-  }
+  const [d, st] = await Promise.all([
+    api("/api/auth").catch(() => null),
+    api("/api/status").catch(() => null),
+  ]);
   ACC.accounts = !!(d && d.accounts);
   ACC.google = !!(d && d.google);
-  try {
-    const st = await api("/api/status");
-    RS.enabled = !!st.research;
-  } catch {
-    RS.enabled = false;
-  }
+  RS.enabled = !!(st && st.research);
   if (d && d.user) {
     await enterAccount(d.user, login === "ok");
+    unboot();
     refreshResearch().catch(noop);
     return;
   }
   renderAcct();
   refreshResearch().catch(noop);
   if (login && login !== "ok") {
-    showAuth();
+    showAuth(true);
+    unboot();
     const m = $("authMsg");
     m.className = "status err";
     m.textContent = T(
@@ -5006,7 +5057,8 @@ async function initAuth() {
   } catch {
     /* optional step: ignore and carry on */
   }
-  if (ACC.accounts && who !== "guest") showAuth();
+  if (ACC.accounts && who !== "guest") showAuth(true);
+  unboot();
 }
 
 /* ---------------- start ---------------- */
@@ -5031,7 +5083,32 @@ next();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTabPill).catch(noop);
 checkAI().catch(noop);
 authTab(false);
-initAuth().catch(noop);
+{
+  // a returning guest or signed-in student sees their app at once; only a first visit waits for the account check
+  let who0 = null;
+  try {
+    who0 = localStorage.getItem("thelearner.who");
+  } catch {
+    /* storage may be blocked */
+  }
+  if (who0 && !new URLSearchParams(location.search).get("login")) unboot();
+  setTimeout(unboot, 5000);
+}
+initAuth().catch(noop).finally(unboot);
+/* soft light that follows the pointer (mouse and trackpad only) */
+if (window.matchMedia("(hover:hover) and (pointer:fine)").matches) {
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      const c = e.target instanceof Element && e.target.closest(".setcard,.continue,.opt,.hero");
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      c.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
+      c.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
+    },
+    { passive: true },
+  );
+}
 
 /* ---------------- phone app: offline + home screen ---------------- */
 if (

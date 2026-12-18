@@ -2,7 +2,8 @@
 // writes practice questions from them. Limited per student per day to keep usage inside free tiers.
 // Provider: Google Gemini (free tier) when GEMINI_API_KEY is set, otherwise Claude when ANTHROPIC_API_KEY is set.
 // GET  /api/research                    -> {enabled, left, limit}
-// POST /api/research {prompt, n, lang}  -> {title, notes, questions, sources, left}
+// POST /api/research {prompt, n, lang, links?}  -> {title, notes, questions, sources, left}
+// With links (up to 3 public https pages), Gemini reads those pages itself (URL context) instead of Wikipedia.
 import { route, checkWrite, readJson, HttpError, redis, requireUser, storageReady } from "./_lib.js";
 
 const DAILY = Math.max(1, Math.min(50, Number.parseInt(process.env.AI_DAILY_LIMIT || "5", 10) || 5));
@@ -98,6 +99,42 @@ function requestLang(prompt, uiLang) {
   return uiLang === "en" ? "en" : "pt";
 }
 
+// Up to 3 public https links. Google fetches them, never this server; anything odd is refused anyway.
+const PRIVATE_SUFFIXES = [".local", ".internal", ".localhost"];
+function isPublicHost(host) {
+  if (!host.includes(".") || host.includes(":") || host === "localhost") return false;
+  if (host.split(".").every((part) => part !== "" && !Number.isNaN(Number(part)))) return false; // an IP address
+  return !PRIVATE_SUFFIXES.some((end) => host.endsWith(end));
+}
+
+function publicLink(raw) {
+  let u;
+  try {
+    u = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+  } catch {
+    throw new HttpError(400, "One of the links isn't a valid web address.");
+  }
+  if (u.protocol === "http:") u.protocol = "https:";
+  const safe = u.protocol === "https:" && !u.username && !u.password && !u.port && raw.length <= 500 && isPublicHost(u.hostname.toLowerCase());
+  if (!safe) throw new HttpError(400, "Only public web links (https://…) can be used.");
+  u.hash = "";
+  return u.href;
+}
+
+function cleanLinks(list) {
+  if (list == null || list === "") return [];
+  if (!Array.isArray(list)) throw new HttpError(400, "Links must be a list.");
+  const out = [];
+  for (const raw of list.slice(0, 6)) {
+    const s = String(raw || "").trim();
+    if (!s) continue;
+    const href = publicLink(s);
+    if (!out.includes(href)) out.push(href);
+  }
+  if (out.length > 3) throw new HttpError(400, "Use at most 3 links.");
+  return out;
+}
+
 function fallbackQueries(prompt) {
   const words = prompt.split(/\s+/).filter((w) => w && !FILLER.has(w.toLowerCase()) && !/^\d+$/.test(w));
   return [words.join(" ") || prompt];
@@ -121,6 +158,28 @@ async function callGemini(model, body, ms) {
   }
 }
 
+function readGemini(data) {
+  const cand = (data.candidates || [])[0] || {};
+  const parts = (cand.content && cand.content.parts) || [];
+  const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+  return { json: parseJson(text), cand };
+}
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const from = text.indexOf("{");
+    const to = text.lastIndexOf("}");
+    if (from < 0 || to <= from) return null;
+    try {
+      return JSON.parse(text.slice(from, to + 1));
+    } catch {
+      return null;
+    }
+  }
+}
+
 // Asks Gemini for JSON. Thinking is kept low so answers come back fast; if a model doesn't accept that
 // setting it is retried without it, and the backup model is tried when the first one is missing or busy.
 async function gemini(body, ms = 45000, models = GEMINI_MODELS) {
@@ -129,17 +188,7 @@ async function gemini(body, ms = 45000, models = GEMINI_MODELS) {
     const fast = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: "low" } } };
     let r = await callGemini(model, fast, ms);
     if (r.status === 400) r = await callGemini(model, body, ms);
-    if (r.ok) {
-      const data = await r.json();
-      const cand = (data.candidates || [])[0] || {};
-      const parts = (cand.content && cand.content.parts) || [];
-      const text = parts.map((p) => p.text || "").join("");
-      try {
-        return JSON.parse(text);
-      } catch {
-        return null;
-      }
-    }
+    if (r.ok) return readGemini(await r.json());
     last = r.status;
     if (![400, 404, 429, 503, 504].includes(r.status)) break; // the backup model is tried only for these
   }
@@ -181,19 +230,49 @@ async function withGemini(prompt, n, lang) {
       responseSchema: { type: "OBJECT", properties: { queries: { type: "ARRAY", items: { type: "STRING" } } }, required: ["queries"] },
       temperature: 0.2,
     },
-  }, 12000).catch(() => null);
+  }, 12000).then((r) => r.json).catch(() => null);
   const t1 = Date.now();
   const queries = plan && Array.isArray(plan.queries) ? plan.queries.map((q) => clean(q, 80)).filter(Boolean).slice(0, 3) : [];
   const docs = await readWikipedia(queries.length ? queries : fallbackQueries(prompt), lang);
   const t2 = Date.now();
   if (!docs.length) throw new HttpError(404, "Nothing about that was found on Wikipedia. Try other words.");
   const source = docs.map((d, k) => `[Source ${k + 1}: ${d.title}]\n${d.text}`).join("\n\n");
-  const result = await gemini({
+  const { json: result } = await gemini({
     contents: [{ role: "user", parts: [{ text: `${QUESTION_RULES}\n\nWrite ${n} questions for this student request:\n<<<\n${prompt}\n>>>\n\nSource text:\n<<<\n${source}\n>>>` }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: QUESTION_SCHEMA, temperature: 0.4, maxOutputTokens: 6000 },
   }, 50000);
   console.log("research timing", { lang, planMs: t1 - t0, wikiMs: t2 - t1, writeMs: Date.now() - t2, docs: docs.length });
   return { result, sources: docs.map((d) => ({ url: d.url, title: `Wikipedia · ${d.title}` })) };
+}
+
+// Gemini reads the student's own links (URL context tool, free). Structured output is asked for first;
+// if a model refuses tools + schema together, the JSON shape is asked for in words instead.
+const SHAPE = `{"title":"...","notes":["..."],"questions":[{"topic":"...","q":"...","options":["...","...","...","..."],"answer":0,"hint":"...","why":"..."}]}`;
+// The links Gemini actually managed to open, from its URL context metadata.
+function linksRead(cand, links) {
+  const meta = (cand && (cand.urlContextMetadata || cand.url_context_metadata)) || {};
+  return (meta.urlMetadata || meta.url_metadata || [])
+    .filter((m) => String(m.urlRetrievalStatus || m.url_retrieval_status || "").endsWith("SUCCESS"))
+    .map((m) => String(m.retrievedUrl || m.retrieved_url || ""))
+    .filter((u) => links.some((l) => u.startsWith(l)));
+}
+
+async function withLinks(prompt, n, links) {
+  const t0 = Date.now();
+  const rules = QUESTION_RULES.replace("found in the source text", "found in the linked pages").replace("inside the source text", "inside the linked pages");
+  const text = `${rules}\n\nRead these pages:\n${links.join("\n")}\n\nWrite ${n} questions for this student request, using only what those pages say:\n<<<\n${prompt}\n>>>`;
+  const base = { contents: [{ role: "user", parts: [{ text }] }], tools: [{ url_context: {} }] };
+  let out;
+  try {
+    out = await gemini({ ...base, generationConfig: { responseMimeType: "application/json", responseSchema: QUESTION_SCHEMA, temperature: 0.4, maxOutputTokens: 6000 } }, 50000);
+  } catch (e) {
+    if (e.status !== 502) throw e;
+    out = await gemini({ contents: [{ role: "user", parts: [{ text: `${text}\n\nReply with only JSON in this shape: ${SHAPE}` }] }], tools: base.tools, generationConfig: { temperature: 0.4, maxOutputTokens: 6000 } }, 50000);
+  }
+  const read = linksRead(out.cand, links);
+  console.log("research timing", { mode: "links", links: links.length, read: read.length, ms: Date.now() - t0 });
+  if (!read.length) throw new HttpError(422, "Couldn't open those links. Check that the pages are public, or leave the links empty to use Wikipedia.");
+  return { result: out.json, sources: [...new Set(read)].map((url) => ({ url: url.slice(0, 500), title: new URL(url).hostname.replace(/^www\./, "") })) };
 }
 
 // ---------- Claude (paid, optional) ----------
@@ -257,6 +336,17 @@ function validQuestions(list, n) {
     .slice(0, n);
 }
 
+function runSearch(which, { prompt, n, lang, links }) {
+  if (which !== "gemini") return withClaude(prompt, n);
+  return links.length ? withLinks(prompt, n, links) : withGemini(prompt, n, lang);
+}
+
+// Too many separate topics make practice scattered, so they are grouped under the set's title.
+function groupTopics(questions, title) {
+  const topics = new Set(questions.map((q) => q.topic));
+  if (topics.size > Math.max(3, Math.ceil(questions.length / 3))) questions.forEach((q) => { q.topic = title; });
+}
+
 export default route(async (req, res) => {
   const user = await requireUser(req);
   const which = provider();
@@ -272,6 +362,8 @@ export default route(async (req, res) => {
   if (prompt.length < 3) throw new HttpError(400, "Write what you want to study.");
   const n = Math.max(5, Math.min(20, Number.parseInt(body.n, 10) || 10));
   const lang = requestLang(prompt, body.lang);
+  const links = cleanLinks(body.links);
+  if (links.length && which !== "gemini") throw new HttpError(400, "Links work only with the Gemini setup.");
 
   const key = dayKey(user.id);
   const used = await redis(["INCR", key]);
@@ -282,7 +374,7 @@ export default route(async (req, res) => {
   }
   let out;
   try {
-    out = which === "gemini" ? await withGemini(prompt, n, lang) : await withClaude(prompt, n);
+    out = await runSearch(which, { prompt, n, lang, links });
   } catch (e) {
     await redis(["DECR", key]); // a failed search doesn't count
     throw e;
@@ -292,11 +384,7 @@ export default route(async (req, res) => {
     await redis(["DECR", key]);
     throw new HttpError(502, "The AI couldn't write questions for that. Try asking in a different way.");
   }
-  const topics = new Set(questions.map((q) => q.topic));
-  if (topics.size > Math.max(3, Math.ceil(questions.length / 3))) {
-    const title = clean(out.result.title, 40) || clean(prompt, 40);
-    questions.forEach((q) => { q.topic = title; });
-  }
+  groupTopics(questions, clean(out.result.title, 40) || clean(prompt, 40));
   const notes = Array.isArray(out.result.notes) ? out.result.notes.slice(0, 10).map((x) => clean(x, 900)).filter(Boolean) : [];
   res.status(200).json({
     title: clean(out.result.title, 80) || clean(prompt, 60),

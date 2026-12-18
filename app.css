@@ -2812,12 +2812,458 @@ details[open] > :not(summary) {
     transform: scale(1.25);
   }
 }
+
+/* ---------- glass: frosted surfaces over a slowly drifting colour field ---------- */
+:root {
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.75);
+  --glass-edge: rgba(108, 71, 255, 0.14);
+  --glass-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 10px 30px -12px rgba(48, 24, 140, 0.22),
+    0 2px 6px -2px rgba(48, 24, 140, 0.08);
+  --blur: saturate(180%) blur(22px);
+  --blob1: #b9a4ff;
+  --blob2: #ffc9a8;
+  --blob3: #9fe7c4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass: rgba(34, 28, 66, 0.55);
+    --glass-strong: rgba(34, 28, 66, 0.8);
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --glass-edge: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 12px 34px -12px rgba(0, 0, 0, 0.6);
+    --blob1: #4b31c9;
+    --blob2: #7a3a6a;
+    --blob3: #1f6a55;
+  }
+}
+:root[data-theme="dark"] {
+  --glass: rgba(34, 28, 66, 0.55);
+  --glass-strong: rgba(34, 28, 66, 0.8);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-edge: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 12px 34px -12px rgba(0, 0, 0, 0.6);
+  --blob1: #4b31c9;
+  --blob2: #7a3a6a;
+  --blob3: #1f6a55;
+}
+body {
+  background-image: none;
+}
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+.ambient i {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.ambient i:nth-child(1) {
+  background: var(--blob1);
+  left: -22vmax;
+  top: -26vmax;
+  animation: drift1 26s ease-in-out infinite alternate;
+}
+.ambient i:nth-child(2) {
+  background: var(--blob2);
+  right: -26vmax;
+  top: -10vmax;
+  opacity: 0.45;
+  animation: drift2 32s ease-in-out infinite alternate;
+}
+.ambient i:nth-child(3) {
+  background: var(--blob3);
+  left: 10vmax;
+  bottom: -34vmax;
+  opacity: 0.4;
+  animation: drift3 38s ease-in-out infinite alternate;
+}
+@keyframes drift1 {
+  to {
+    transform: translate(14vmax, 10vmax) scale(1.12);
+  }
+}
+@keyframes drift2 {
+  to {
+    transform: translate(-12vmax, 14vmax) scale(0.9);
+  }
+}
+@keyframes drift3 {
+  to {
+    transform: translate(8vmax, -12vmax) scale(1.1);
+  }
+}
+.card,
+.opt,
+.iconbtn,
+.acct,
+.lang,
+.tabs,
+.toast,
+.sheet:has(.verdict.good),
+.sheet:has(.verdict.ask),
+select,
+textarea,
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="password"],
+input[type="email"] {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border-color: var(--glass-line);
+}
+.card {
+  border-width: 1px;
+  box-shadow: var(--glass-shadow);
+  outline: 1px solid var(--glass-edge);
+  outline-offset: -1px;
+}
+.hero {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), var(--glass) 70%);
+}
+.setcard,
+.continue {
+  box-shadow: var(--glass-shadow);
+}
+.setcard.on {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--glass-shadow);
+}
+.setcard:active,
+.continue:active {
+  box-shadow: var(--glass-shadow);
+}
+.opt {
+  border-width: 1px;
+  box-shadow: var(--glass-shadow);
+}
+.opt:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--glass-shadow);
+}
+.opt.right {
+  background: color-mix(in srgb, var(--good-soft) 82%, transparent);
+  box-shadow:
+    0 0 0 2px var(--good),
+    0 10px 26px -10px color-mix(in srgb, var(--good) 60%, transparent);
+}
+.opt.out {
+  background: color-mix(in srgb, var(--bad-soft) 82%, transparent);
+  box-shadow:
+    0 0 0 2px var(--bad),
+    var(--glass-shadow);
+}
+.opt.picked {
+  background: color-mix(in srgb, var(--accent-soft) 85%, transparent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--glass-shadow);
+}
+.flashcard {
+  background: var(--glass-strong);
+  border-color: var(--glass-line);
+  box-shadow: var(--glass-shadow);
+}
+.flashcard.flipped {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--glass-shadow);
+}
+.tabs {
+  border-color: var(--glass-line);
+  box-shadow:
+    0 -1px 0 var(--glass-edge),
+    0 -10px 30px -18px rgba(48, 24, 140, 0.3);
+}
+@media (max-width: 899px) {
+  .stickybar {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .tabs {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    padding: 6px 8px;
+    box-shadow: var(--glass-shadow);
+  }
+}
+@media (min-width: 900px) {
+  .tabs {
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    border: 1px solid var(--glass-line);
+    border-radius: 28px;
+    box-shadow: var(--glass-shadow);
+  }
+  .app {
+    padding-left: 132px;
+  }
+}
+.tabpill {
+  background: var(--glass-strong);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 6px 16px -8px rgba(48, 24, 140, 0.4);
+}
+.tab-play .playdot {
+  border-color: transparent;
+  box-shadow:
+    0 8px 22px -6px rgba(108, 71, 255, 0.6),
+    0 0 0 4px var(--glass);
+}
+.toast {
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  color: var(--bg);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+}
+.sheet:has(.verdict.good) {
+  background: color-mix(in srgb, var(--good-soft) 78%, transparent);
+}
+.sheet:has(.verdict.ask) {
+  background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
+}
+.feedback:has(.verdict.bad) {
+  background: color-mix(in srgb, var(--bad-soft) 85%, transparent);
+}
+.btn.primary {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  box-shadow:
+    0 4px 0 var(--accent-deep),
+    0 10px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.acctmenu {
+  background-color: var(--glass-strong);
+}
+/* soft light that follows the pointer on cards and options */
+.setcard,
+.continue,
+.opt,
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.setcard::after,
+.continue::after,
+.opt::after,
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out);
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(255, 255, 255, 0.55),
+    transparent 42%
+  );
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.setcard, .continue, .opt, .hero)::after {
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, 0.12),
+      transparent 42%
+    );
+  }
+}
+@media (hover: hover) {
+  .setcard:hover::after,
+  .continue:hover::after,
+  .opt:hover:not(:disabled)::after,
+  .hero:hover::after {
+    opacity: 1;
+  }
+}
+/* links box in the AI card */
+.links {
+  border: 1px dashed var(--glass-line);
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--glass) 60%, transparent);
+}
+.links summary {
+  cursor: pointer;
+  font-weight: 800;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.links summary::-webkit-details-marker {
+  display: none;
+}
+.links summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.45s var(--spring);
+}
+.links[open] summary::before {
+  transform: rotate(45deg);
+}
+.links .note {
+  margin: 8px 0;
+}
+.links textarea {
+  min-height: 76px;
+}
+.linkcount {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  margin-top: 6px;
+  min-height: 1em;
+  color: var(--muted);
+}
+.linkcount.ok {
+  color: var(--good-deep);
+}
+.linkcount.err {
+  color: var(--bad);
+}
+.muted {
+  color: var(--muted);
+  font-weight: 600;
+}
+/* smooth open/close for every disclosure, where supported */
+:root {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  transition:
+    block-size 0.5s var(--spring-soft),
+    content-visibility 0.5s allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+}
+/* opening splash: shown only while the app decides between your account and the sign-in screen */
+.boot {
+  display: none;
+}
+html.booting .boot,
+.boot.leaving {
+  display: grid;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  place-items: center;
+  background: transparent;
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+}
+html.booting .boot {
+  animation: bootfail 0s 6s forwards;
+}
+html.booting .app {
+  visibility: hidden;
+  animation: bootshow 0s 6s forwards;
+}
+@keyframes bootshow {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes bootfail {
+  to {
+    visibility: hidden;
+  }
+}
+.boot .bootlogo {
+  width: 84px;
+  height: 84px;
+  border-radius: 24px;
+  box-shadow: 0 18px 40px -14px rgba(108, 71, 255, 0.7);
+  animation:
+    bootin 0.7s var(--spring) both,
+    breathe 1.8s ease-in-out 0.7s infinite;
+}
+@keyframes bootin {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.06);
+  }
+}
+.boot.leaving {
+  animation: bootout 0.5s var(--ease-out) forwards;
+  pointer-events: none;
+}
+.boot.leaving .bootlogo {
+  animation: bootlogo-out 0.5s var(--ease-out) forwards;
+}
+@keyframes bootout {
+  to {
+    opacity: 0;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+@keyframes bootlogo-out {
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+  }
+  html.booting .boot,
+  .boot.leaving {
+    background: var(--bg);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface) !important;
+    --glass-strong: var(--surface) !important;
+  }
+  .ambient i {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+  .ambient i {
+    animation: none;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),
