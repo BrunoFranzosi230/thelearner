@@ -55,14 +55,15 @@ function applyStatic() {
   if (typeof placeSegThumbs === "function") requestAnimationFrame(placeSegThumbs);
 }
 function placeLangThumb() {
-  const th = $("langThumb");
-  if (!th) return;
-  const box = th.parentElement,
-    on = box.querySelector('button[aria-pressed="true"]');
-  if (!on) return;
-  box.classList.add("hasthumb");
-  th.style.width = on.offsetWidth + "px";
-  th.style.transform = `translateX(${on.offsetLeft}px)`;
+  // every EN/PT switch on the page (top bar and sign-in screen)
+  document.querySelectorAll(".lang").forEach((box) => {
+    const th = box.querySelector(".langthumb"),
+      on = box.querySelector('button[aria-pressed="true"]');
+    if (!th || !on || !on.offsetWidth) return;
+    box.classList.add("hasthumb");
+    th.style.width = on.offsetWidth + "px";
+    th.style.transform = `translateX(${on.offsetLeft}px)`;
+  });
 }
 const BANK = [];
 const BUILTIN = { id: "ap", name: "A&P MCQ bank (519)", builtin: true, qs: BANK };
@@ -1755,6 +1756,7 @@ function goNow(v, opts) {
   requestAnimationFrame(() => {
     placeTabPill();
     placeSegThumbs();
+    placeLangThumb();
   });
   if (["home", "sets", "set", "progress"].includes(v)) {
     try {

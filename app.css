@@ -1200,6 +1200,11 @@ input:disabled {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+.authtop {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -6px;
+}
 .linkbtn {
   background: none;
   border: 0;
