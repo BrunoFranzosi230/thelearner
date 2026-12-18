@@ -2592,31 +2592,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     transform: translateY(14px) scale(0.985);
   }
 }
-.view.entering > * {
-  animation: item-in 0.6s var(--spring-soft) both;
-}
-.view.entering > *:nth-child(2) {
-  animation-delay: 0.04s;
-}
-.view.entering > *:nth-child(3) {
-  animation-delay: 0.08s;
-}
-.view.entering > *:nth-child(4) {
-  animation-delay: 0.12s;
-}
-.view.entering > *:nth-child(5) {
-  animation-delay: 0.16s;
-}
-.view.entering > *:nth-child(6) {
-  animation-delay: 0.2s;
-}
-.view.entering > *:nth-child(n + 7) {
-  animation-delay: 0.24s;
-}
-.view.entering .setcard {
-  animation: item-in 0.6s var(--spring-soft) both;
-  animation-delay: calc(0.06s + var(--i, 0) * 0.045s);
-}
 .opts .opt {
   animation: item-in 0.55s var(--spring-soft) both;
   animation-delay: calc(var(--i, 0) * 0.05s);
@@ -2630,9 +2605,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .view {
   animation: none;
-}
-html:not(.vt) .view:not([hidden]) {
-  animation: vin 0.35s var(--spring-soft);
 }
 ::view-transition-old(root) {
   animation: vt-out 0.22s var(--ease-out) both;

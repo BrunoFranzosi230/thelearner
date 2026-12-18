@@ -1476,31 +1476,40 @@ const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const VIEW_ORDER = { auth: -1, home: 0, sets: 1, set: 2, study: 3, done: 3, exam: 3, progress: 4 };
 if (document.startViewTransition) document.documentElement.classList.add("vt");
 const FULL_VIEWS = new Set(["study", "done", "exam", "auth"]);
+function viewSwap(v, opts) {
+  // to or from a full-screen view: a page transition, with the bars sliding away or back
+  const root = document.documentElement,
+    step = Math.sign((VIEW_ORDER[v] ?? 0) - (VIEW_ORDER[VIEW] ?? 0));
+  root.dataset.dir = ["back", "", "fwd"][step + 1];
+  const full = FULL_VIEWS.has(v),
+    wasFull = document.body.classList.contains("in-study");
+  if (full !== wasFull) root.dataset.chrome = full ? "hide" : "show";
+  const vt = document.startViewTransition(() => goNow(v, opts));
+  vt.ready.catch(noop);
+  vt.updateCallbackDone.catch(noop);
+  vt.finished.catch(noop).finally(() => {
+    delete root.dataset.dir;
+    delete root.dataset.chrome;
+  });
+}
+function canAnimate(v, opts) {
+  return v !== VIEW && !REDUCED.matches && !(opts && opts.instant) && document.visibilityState === "visible";
+}
 function go(v, opts) {
   if (!VIEWS[v]) v = "home";
   if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
-  if (
-    v !== VIEW &&
-    document.startViewTransition &&
-    !REDUCED.matches &&
-    !(opts && opts.instant) &&
-    document.visibilityState === "visible"
-  ) {
-    const from = VIEW_ORDER[VIEW] ?? 0,
-      to = VIEW_ORDER[v] ?? 0;
-    const root = document.documentElement;
-    root.dataset.dir = to > from ? "fwd" : to < from ? "back" : "";
-    // entering or leaving a full-screen view: the tab bar and top bar slide away (or back) instead of freezing on top
-    const full = FULL_VIEWS.has(v),
-      wasFull = document.body.classList.contains("in-study");
-    if (full !== wasFull) root.dataset.chrome = full ? "hide" : "show";
-    const vt = document.startViewTransition(() => goNow(v, opts));
-    vt.ready.catch(noop);
-    vt.updateCallbackDone.catch(noop);
-    vt.finished.catch(noop).finally(() => {
-      delete root.dataset.dir;
-      delete root.dataset.chrome;
-    });
+  const animate = canAnimate(v, opts);
+  if (animate && !FULL_VIEWS.has(v) && !FULL_VIEWS.has(VIEW)) {
+    liveSwap(v, opts);
+    return;
+  }
+  NAV_ID++;
+  if (LEAVING) {
+    LEAVING.cancel();
+    LEAVING = null;
+  }
+  if (animate && document.startViewTransition) {
+    viewSwap(v, opts);
     return;
   }
   goNow(v, opts);
@@ -1581,13 +1590,7 @@ function placeTabPill() {
   pill.style.opacity = "1";
 }
 window.addEventListener("resize", () => requestAnimationFrame(placeTabPill));
-function goNow(v, opts) {
-  if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
-  VIEW = v;
-  Object.entries(VIEWS).forEach(([k, id]) => {
-    $(id).hidden = k !== v;
-  });
-  document.body.classList.toggle("in-study", FULL_VIEWS.has(v));
+function markTab(v) {
   const tabFor = v === "set" ? "sets" : v === "done" || v === "exam" ? "study" : v;
   document.querySelectorAll(".tab").forEach((a) => {
     if (a.dataset.view === tabFor) {
@@ -1600,13 +1603,102 @@ function goNow(v, opts) {
       a.setAttribute("aria-current", "page");
     } else a.removeAttribute("aria-current");
   });
+}
+/* Page changes animate the cards themselves, not a picture of the page, so the frosted glass stays live.
+   Opacity is only put on glass elements (or on blocks with no glass inside): a fading parent would cut
+   the glass off from the colours behind it. */
+const GLASSY = ".card,.setcard,.continue,.opt,.flashcard,.links,select,textarea,input";
+function motionTargets(el) {
+  if (el.hidden) return [];
+  if (el.matches(GLASSY) || !el.querySelector(GLASSY)) return [el];
+  return [...el.children].flatMap(motionTargets);
+}
+let EASE_SPRING = null;
+function springEase() {
+  if (EASE_SPRING) return EASE_SPRING;
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--spring-soft").trim();
+  EASE_SPRING = v && CSS.supports("transition-timing-function", v) ? v : "cubic-bezier(.22,1,.36,1)";
+  return EASE_SPRING;
+}
+function viewEnter(el, dir) {
+  [...el.children].forEach((ch, k) => {
+    motionTargets(ch).forEach((tg, j) => {
+      try {
+        tg.animate(
+          [
+            { opacity: 0, transform: `translate(${dir * 34}px,${dir ? 6 : 16}px) scale(.985)` },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 620,
+            delay: Math.min(k, 6) * 38 + Math.min(j, 8) * 26,
+            easing: springEase(),
+            fill: "backwards",
+          },
+        );
+      } catch {
+        /* very old browsers: no animation */
+      }
+    });
+  });
+}
+function viewLeave(el, dir) {
+  const anims = [];
+  [...el.children].forEach((ch) =>
+    motionTargets(ch).forEach((tg) => {
+      try {
+        anims.push(
+          tg.animate(
+            [
+              { opacity: 1, transform: "none" },
+              { opacity: 0, transform: `translate(${-dir * 26}px,${dir ? 0 : -6}px) scale(.985)` },
+            ],
+            { duration: 170, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" },
+          ),
+        );
+      } catch {
+        /* no animation */
+      }
+    }),
+  );
+  return {
+    done: Promise.all(anims.map((a) => a.finished.catch(noop))),
+    cancel: () => anims.forEach((a) => a.cancel()),
+  };
+}
+let NAV_ID = 0,
+  LEAVING = null;
+function liveSwap(v, opts) {
+  const id = ++NAV_ID,
+    from = VIEW_ORDER[VIEW] ?? 0,
+    to = VIEW_ORDER[v] ?? 0;
+  const dir = Math.sign(to - from);
+  markTab(v);
+  requestAnimationFrame(placeTabPill);
+  const oldEl = $(VIEWS[VIEW]);
+  if (!LEAVING || LEAVING.el !== oldEl) LEAVING = Object.assign(viewLeave(oldEl, dir), { el: oldEl }); // quick double taps reuse the fade already running
+  const out = LEAVING;
+  out.done.then(() => {
+    if (id !== NAV_ID) return;
+    LEAVING = null;
+    out.cancel();
+    goNow(v, Object.assign({}, opts, { dir }));
+  });
+}
+function goNow(v, opts) {
+  if ((v === "study" || v === "set") && !deck().qs.length) v = lists().length ? "sets" : "home";
+  VIEW = v;
+  Object.entries(VIEWS).forEach(([k, id]) => {
+    $(id).hidden = k !== v;
+  });
+  document.body.classList.toggle("in-study", FULL_VIEWS.has(v));
+  markTab(v);
   const el = $(VIEWS[v]);
   if (el && !REDUCED.matches) {
-    el.classList.remove("entering");
-    el.getBoundingClientRect();
     el.classList.add("entering");
     clearTimeout(el._ent);
-    el._ent = setTimeout(() => el.classList.remove("entering"), 900);
+    el._ent = setTimeout(() => el.classList.remove("entering"), 1000);
+    viewEnter(el, (opts && opts.dir) || 0);
   }
   requestAnimationFrame(placeTabPill);
   if (["home", "sets", "set", "progress"].includes(v)) {
