@@ -3074,14 +3074,7 @@ function renderCalendar(dir) {
     /^./,
     (c) => c.toUpperCase(),
   );
-  const wk = $("calWk");
-  wk.innerHTML = "";
-  for (let k = 0; k < 7; k++) {
-    const d = new Date(2024, 0, (mondayFirst ? 1 : 7) + k);
-    const s = document.createElement("span");
-    s.textContent = d.toLocaleDateString(loc, { weekday: "narrow" });
-    wk.appendChild(s);
-  }
+  calWeekdays(loc, mondayFirst);
   const grid = $("calGrid");
   grid.innerHTML = "";
   const lead = (CAL.getDay() - (mondayFirst ? 1 : 0) + 7) % 7;
@@ -3100,7 +3093,8 @@ function renderCalendar(dir) {
     if (state === "done" || state === "goal") monthN++;
     grid.appendChild(calDay(date, d, state, n, target, key === todayK, loc));
   }
-  const isThis = CAL.getFullYear() === new Date().getFullYear() && CAL.getMonth() === new Date().getMonth();
+  const now = new Date(),
+    isThis = CAL.getFullYear() === now.getFullYear() && CAL.getMonth() === now.getMonth();
   $("calNext").disabled = isThis;
   $("calToday").hidden = isThis;
   $("calMonthN").textContent = monthN;
@@ -3108,32 +3102,44 @@ function renderCalendar(dir) {
   $("calStreak").textContent = streakDays();
   $("calBest").textContent = bestStreak();
   $("calInfo").textContent = "";
-  if (dir && !REDUCED.matches) {
+  if (dir && !REDUCED.matches) calSlide(grid, dir);
+}
+function calWeekdays(loc, mondayFirst) {
+  const wk = $("calWk");
+  wk.innerHTML = "";
+  for (let k = 0; k < 7; k++) {
+    const d = new Date(2024, 0, (mondayFirst ? 1 : 7) + k);
+    const s = document.createElement("span");
+    s.textContent = d.toLocaleDateString(loc, { weekday: "narrow" });
+    wk.appendChild(s);
+  }
+}
+function calSlide(grid, dir) {
+  // the new month slides in from the side it came from, days popping in one after another
+  try {
+    grid.animate(
+      [
+        { opacity: 0, transform: `translateX(${dir * 40}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 520, easing: springEase() },
+    );
+  } catch {
+    /* no animation */
+  }
+  [...grid.children].forEach((c, k) => {
     try {
-      grid.animate(
+      c.animate(
         [
-          { opacity: 0, transform: `translateX(${dir * 40}px)` },
-          { opacity: 1, transform: "none" },
+          { transform: "scale(.7)", opacity: 0 },
+          { transform: "none", opacity: 1 },
         ],
-        { duration: 520, easing: springEase() },
+        { duration: 420, delay: Math.min(k, 40) * 8, easing: springEase(), fill: "backwards" },
       );
     } catch {
       /* no animation */
     }
-    [...grid.children].forEach((c, k) => {
-      try {
-        c.animate(
-          [
-            { transform: "scale(.7)", opacity: 0 },
-            { transform: "none", opacity: 1 },
-          ],
-          { duration: 420, delay: Math.min(k, 40) * 8, easing: springEase(), fill: "backwards" },
-        );
-      } catch {
-        /* no animation */
-      }
-    });
-  }
+  });
 }
 function dayState(key, studied, goalMet, todayK, first) {
   if (studied) return goalMet ? "goal" : "done";
