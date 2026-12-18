@@ -43,6 +43,17 @@ function applyStatic() {
   document
     .querySelectorAll(".lang button")
     .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)));
+  placeLangThumb();
+}
+function placeLangThumb() {
+  const th = $("langThumb");
+  if (!th) return;
+  const box = th.parentElement,
+    on = box.querySelector('button[aria-pressed="true"]');
+  if (!on) return;
+  box.classList.add("hasthumb");
+  th.style.width = on.offsetWidth + "px";
+  th.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 const BANK = [];
 const BUILTIN = { id: "ap", name: "A&P MCQ bank (519)", builtin: true, qs: BANK };
@@ -1589,7 +1600,12 @@ function placeTabPill() {
   pill.style.transform = `translate(${b.left - a.left}px,${b.top - a.top}px)`;
   pill.style.opacity = "1";
 }
-window.addEventListener("resize", () => requestAnimationFrame(placeTabPill));
+window.addEventListener("resize", () =>
+  requestAnimationFrame(() => {
+    placeTabPill();
+    placeLangThumb();
+  }),
+);
 function markTab(v) {
   const tabFor = v === "set" ? "sets" : v === "done" || v === "exam" ? "study" : v;
   document.querySelectorAll(".tab").forEach((a) => {
@@ -4794,42 +4810,157 @@ document.addEventListener(
   true,
 );
 
-document.querySelectorAll(".lang button").forEach((b) =>
-  b.addEventListener("click", () => {
-    if (LANG === b.dataset.lang) return;
-    LANG = b.dataset.lang;
+/* changing language: the words fade out with a soft blur and the new ones come in as a wave down the screen */
+function hasOwnText(el) {
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3 && n.nodeValue.trim()) return true;
+  }
+  return false;
+}
+const NO_WORDS = /^[\d\s?%·:/.,+−×-]*$/; // numbers and symbols read the same in both languages
+function ownText(el) {
+  let s = "";
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) s += n.nodeValue;
+  }
+  return s.trim();
+}
+function hasBox(el) {
+  // a button, chip or pill: only its words should fade, not its background
+  const cs = getComputedStyle(el);
+  return (
+    cs.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+    cs.backgroundImage !== "none" ||
+    Number.parseFloat(cs.borderTopWidth) > 0 ||
+    cs.boxShadow !== "none"
+  );
+}
+function textTargets() {
+  const out = [],
+    H = innerHeight;
+  document.querySelectorAll(".app *").forEach((el) => {
+    const s = ownText(el);
+    if (!s || NO_WORDS.test(s) || el.closest(".lang") || el.matches(GLASSY) || el.querySelector(GLASSY))
+      return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > H) return;
+    out.push([el, r.top, hasBox(el)]);
+  });
+  return out;
+}
+let LANG_BUSY = false,
+  LANG_NEXT = null;
+const WORDS_OUT = [
+  { opacity: 1, filter: "blur(0)" },
+  { opacity: 0, filter: "blur(6px)", transform: "translateY(-3px)" },
+];
+const WORDS_IN = [
+  { opacity: 0, filter: "blur(6px)", transform: "translateY(5px)" },
+  { opacity: 1, filter: "blur(0)", transform: "none" },
+];
+async function switchLang(lang) {
+  if (LANG_BUSY) {
+    LANG_NEXT = lang;
+    placeLangPreview(lang);
+    return;
+  } // a quick second tap wins once this one ends
+  LANG_BUSY = true;
+  const apply = () => {
+    LANG = lang;
     try {
       localStorage.setItem("thelearner.lang", LANG);
     } catch {
-      /* optional step: ignore and carry on */
+      /* storage may be blocked */
     }
-    applyStatic();
-    renderAll();
-    renderSess();
-    renderMode();
-    renderXP();
-    if (cur && cur.q) {
-      const st = stats()[cur.i];
-      $("qWhy").textContent = T(
-        !st
-          ? "New"
-          : st.rt != null && turn >= st.rt
-            ? "Coming back to one you missed"
-            : st.due <= Date.now()
-              ? "Due for review"
-              : "Extra practice",
+    applyLang();
+  };
+  if (REDUCED.matches) {
+    apply();
+    LANG_BUSY = false;
+    return;
+  }
+  placeLangPreview(lang);
+  const outs = [];
+  textTargets().forEach(([el, , box]) => {
+    try {
+      outs.push(
+        el.animate(box ? [{ color: "transparent" }] : WORDS_OUT, {
+          duration: 140,
+          easing: "cubic-bezier(.4,0,1,1)",
+          fill: "forwards",
+        }),
       );
-      if (cur.q.img)
-        $("qFigCap").textContent = T(
-          cur.q.box
-            ? "Answer for the box highlighted in orange. Tap the diagram to zoom in."
-            : "Tap the diagram to zoom in.",
-        );
-      if (!$("pano").hidden && cur.tries) renderPanorama(Math.min(3, cur.tries));
+    } catch {
+      /* no animation */
     }
-    if (!$("breakCard").hidden) showBreak(true);
+  });
+  await Promise.all(outs.map((a) => a.finished.catch(noop)));
+  apply();
+  outs.forEach((a) => a.cancel());
+  const H = innerHeight;
+  textTargets().forEach(([el, top, box]) => {
+    const delay = Math.max(0, Math.min(1, top / H)) * 170;
+    try {
+      el.animate(
+        box ? [{ color: "transparent" }, {}] : WORDS_IN,
+        box
+          ? { duration: 320, delay, easing: "ease-out", fill: "backwards" }
+          : { duration: 480, delay, easing: springEase(), fill: "backwards" },
+      );
+    } catch {
+      /* no animation */
+    }
+  });
+  LANG_BUSY = false;
+  if (LANG_NEXT) {
+    const n = LANG_NEXT;
+    LANG_NEXT = null;
+    if (n !== LANG) switchLang(n).catch(noop);
+    else placeLangPreview(LANG);
+  }
+}
+function placeLangPreview(lang) {
+  // move the pill right away, before the words change
+  document
+    .querySelectorAll(".lang button")
+    .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  placeLangThumb();
+}
+document.querySelectorAll(".lang button").forEach((b) =>
+  b.addEventListener("click", () => {
+    if (LANG === b.dataset.lang && !LANG_BUSY) return;
+    SFX.play("tap");
+    buzz(6);
+    switchLang(b.dataset.lang).catch(noop);
   }),
 );
+function applyLang() {
+  applyStatic();
+  renderAll();
+  renderSess();
+  renderMode();
+  renderXP();
+  if (cur && cur.q) {
+    const st = stats()[cur.i];
+    $("qWhy").textContent = T(
+      !st
+        ? "New"
+        : st.rt != null && turn >= st.rt
+          ? "Coming back to one you missed"
+          : st.due <= Date.now()
+            ? "Due for review"
+            : "Extra practice",
+    );
+    if (cur.q.img)
+      $("qFigCap").textContent = T(
+        cur.q.box
+          ? "Answer for the box highlighted in orange. Tap the diagram to zoom in."
+          : "Tap the diagram to zoom in.",
+      );
+    if (!$("pano").hidden && cur.tries) renderPanorama(Math.min(3, cur.tries));
+  }
+  if (!$("breakCard").hidden) showBreak(true);
+}
 
 /* ---------------- accounts and sync ---------------- */
 const ACC = {
@@ -5245,7 +5376,13 @@ next();
   const h = (location.hash || "").slice(1);
   go(["sets", "set", "progress"].includes(h) ? h : "home", { instant: true });
 }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTabPill).catch(noop);
+if (document.fonts && document.fonts.ready)
+  document.fonts.ready
+    .then(() => {
+      placeTabPill();
+      placeLangThumb();
+    })
+    .catch(noop);
 checkAI().catch(noop);
 authTab(false);
 {

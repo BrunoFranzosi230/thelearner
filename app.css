@@ -196,6 +196,40 @@ h1 span {
   background: var(--accent);
   color: var(--accent-ink);
 }
+.lang {
+  position: relative;
+  isolation: isolate;
+}
+.langthumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
+  opacity: 0;
+  transition:
+    transform 0.55s var(--spring),
+    width 0.55s var(--spring),
+    opacity 0.2s;
+}
+.lang.hasthumb .langthumb {
+  opacity: 1;
+}
+.lang.hasthumb button[aria-pressed="true"] {
+  background: transparent;
+}
+.lang button {
+  position: relative;
+  transition:
+    color 0.3s var(--ease-out),
+    transform 0.45s var(--spring);
+}
+.lang button:active {
+  transform: scale(0.9);
+}
 .lang button:focus-visible,
 .iconbtn:focus-visible {
   outline: 3px solid var(--accent);
