@@ -44,6 +44,7 @@ function applyStatic() {
     .querySelectorAll(".lang button")
     .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)));
   placeLangThumb();
+  if (typeof placeSegThumbs === "function") requestAnimationFrame(placeSegThumbs);
 }
 function placeLangThumb() {
   const th = $("langThumb");
@@ -899,10 +900,36 @@ function wantTyped(q, i) {
   const st = stats()[i];
   return !!(st && st.b >= 2); // mix: type the ones you already recognise
 }
+const MODES = ["choice", "mix", "type", "flash"];
+/* segmented controls: a pill slides under the chosen option */
+function placeSegThumbs() {
+  document.querySelectorAll(".seg").forEach((seg) => {
+    let th = seg.querySelector(":scope > .segthumb");
+    if (!th) {
+      th = document.createElement("span");
+      th.className = "segthumb";
+      th.setAttribute("aria-hidden", "true");
+      seg.prepend(th);
+    }
+    const on = seg.querySelector('button[aria-pressed="true"],button[aria-selected="true"]');
+    if (!on || !on.offsetWidth) {
+      th.style.opacity = "0";
+      return;
+    }
+    seg.classList.add("hasthumb");
+    th.style.width = on.offsetWidth + "px";
+    th.style.height = on.offsetHeight + "px";
+    th.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`;
+    th.style.opacity = "1";
+  });
+}
+window.addEventListener("resize", () => requestAnimationFrame(placeSegThumbs));
 function renderMode() {
+  if (!MODES.includes(S.mode)) S.mode = "mix";
   document
-    .querySelectorAll(".seg button")
+    .querySelectorAll(".seg button[data-mode]")
     .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
+  placeSegThumbs();
   $("modeHint").textContent =
     S.mode === "flash"
       ? T("Think of the answer, flip the card, then say how well you knew it.")
@@ -914,8 +941,9 @@ function renderMode() {
               : "Pick from the options.",
         );
 }
-document.querySelectorAll(".seg button").forEach((b) =>
+document.querySelectorAll(".seg button[data-mode]").forEach((b) =>
   b.addEventListener("click", () => {
+    if (!MODES.includes(b.dataset.mode)) return;
     S.mode = b.dataset.mode;
     save();
     renderMode();
@@ -1716,7 +1744,10 @@ function goNow(v, opts) {
     el._ent = setTimeout(() => el.classList.remove("entering"), 1000);
     viewEnter(el, (opts && opts.dir) || 0);
   }
-  requestAnimationFrame(placeTabPill);
+  requestAnimationFrame(() => {
+    placeTabPill();
+    placeSegThumbs();
+  });
   if (["home", "sets", "set", "progress"].includes(v)) {
     try {
       history.replaceState(null, "", "#" + v);
@@ -5195,6 +5226,21 @@ function authTab(reg) {
   $("authGo").textContent = T(reg ? "Create account" : "Sign in");
   $("authForm").dataset.reg = reg ? "1" : "";
   $("authMsg").textContent = "";
+  requestAnimationFrame(placeSegThumbs);
+  if (reg && !REDUCED.matches)
+    [$("nameRow"), $("pwHint")].forEach((el, k) => {
+      try {
+        el.animate(
+          [
+            { opacity: 0, transform: "translateY(-8px) scale(.98)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 520, delay: k * 60, easing: springEase(), fill: "backwards" },
+        );
+      } catch {
+        /* no animation */
+      }
+    });
 }
 $("tabLogin").addEventListener("click", () => authTab(false));
 $("tabReg").addEventListener("click", () => authTab(true));
@@ -5381,6 +5427,7 @@ if (document.fonts && document.fonts.ready)
     .then(() => {
       placeTabPill();
       placeLangThumb();
+      placeSegThumbs();
     })
     .catch(noop);
 checkAI().catch(noop);

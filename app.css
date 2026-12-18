@@ -802,6 +802,49 @@ input:disabled {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
+.seg {
+  position: relative;
+  isolation: isolate;
+}
+.segthumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.4) inset,
+    0 4px 12px -6px rgba(30, 15, 90, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.55s var(--spring),
+    width 0.55s var(--spring),
+    height 0.55s var(--spring),
+    opacity 0.2s;
+}
+.seg.hasthumb button[aria-pressed="true"],
+.seg.hasthumb button[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.seg button {
+  position: relative;
+  transition:
+    color 0.3s var(--ease-out),
+    transform 0.45s var(--spring);
+}
+.seg button:active {
+  transform: scale(0.94);
+}
+.authtabs .segthumb {
+  background: var(--accent);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.authtabs button[aria-selected="false"] {
+  color: var(--muted);
+}
 .opts {
   display: grid;
   grid-template-columns: 1fr 1fr;
