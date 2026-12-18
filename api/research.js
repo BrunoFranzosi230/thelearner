@@ -11,7 +11,7 @@ const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 const UA = "TheLearner/1.0 (https://learner-the.vercel.app; study app)";
 const WIKI_CUT = /^(refer[êe]ncias|notas|liga[çc][õo]es externas|ver tamb[ée]m|bibliografia|leitura (adicional|complementar)|fontes|references|notes|external links|see also|bibliography|further reading|sources|citations)$/i;
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 120 };
 
 function provider() {
   if (!storageReady()) return null;
@@ -79,7 +79,7 @@ async function readWikipedia(queries, lang) {
   for (const title of titles.slice(0, 3)) {
     const j = await wiki(lang, { action: "query", prop: "extracts", explaintext: "1", exsectionformat: "wiki", redirects: "1", titles: title });
     const pg = ((j.query && j.query.pages) || [])[0];
-    const text = wikiText(pg && pg.extract).slice(0, 14000);
+    const text = wikiText(pg && pg.extract).slice(0, 9000);
     if (text.length > 300) docs.push({ title: pg.title, text, url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}` });
   }
   return docs;
@@ -92,14 +92,31 @@ function fallbackQueries(prompt) {
 }
 
 // ---------- Gemini (free tier) ----------
-async function gemini(body) {
-  let last = 0;
-  for (const model of GEMINI_MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+async function callGemini(model, body, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: ctl.signal,
     });
+  } catch {
+    return { ok: false, status: 504 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Asks Gemini for JSON. Thinking is kept low so answers come back fast; if a model doesn't accept that
+// setting it is retried without it, and the backup model is tried when the first one is missing or busy.
+async function gemini(body, ms = 45000) {
+  let last = 0;
+  for (const model of GEMINI_MODELS) {
+    const fast = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: "low" } } };
+    let r = await callGemini(model, fast, ms);
+    if (r.status === 400) r = await callGemini(model, body, ms);
     if (r.ok) {
       const data = await r.json();
       const cand = (data.candidates || [])[0] || {};
@@ -112,9 +129,9 @@ async function gemini(body) {
       }
     }
     last = r.status;
-    if (r.status !== 404 && r.status !== 429 && r.status !== 503) break; // the backup model is tried only for these
+    if (![404, 429, 503, 504].includes(r.status)) break; // the backup model is tried only for these
   }
-  if (last === 429) throw new HttpError(503, "The AI is busy right now. Try again in a minute.");
+  if (last === 429 || last === 503 || last === 504) throw new HttpError(503, "The AI is busy right now. Try again in a minute.");
   throw new HttpError(502, `The AI service returned an error (${last}).`);
 }
 
@@ -151,7 +168,7 @@ async function withGemini(prompt, n, lang) {
       responseSchema: { type: "OBJECT", properties: { queries: { type: "ARRAY", items: { type: "STRING" } } }, required: ["queries"] },
       temperature: 0.2,
     },
-  }).catch(() => null);
+  }, 15000).catch(() => null);
   const queries = plan && Array.isArray(plan.queries) ? plan.queries.map((q) => clean(q, 80)).filter(Boolean).slice(0, 3) : [];
   const docs = await readWikipedia(queries.length ? queries : fallbackQueries(prompt), lang);
   if (!docs.length) throw new HttpError(404, "Nothing about that was found on Wikipedia. Try other words.");
