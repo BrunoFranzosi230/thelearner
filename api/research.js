@@ -85,13 +85,10 @@ async function readWikipedia(queries, lang) {
   return docs;
 }
 
+const FILLER = new Set("sobre about de do da dos das para for on o a os as um uma uns umas e and the crie faça faca gere make write quero questões questoes questão questao questions question perguntas pergunta itens item".split(" "));
 function fallbackQueries(prompt) {
-  const q = prompt
-    .replace(/\d+ ?(quest(ões|oes|ão|ao)|questions?|perguntas?|itens)/gi, " ")
-    .replace(/\b(sobre|about|de|do|da|para|for|on|o|a|os|as|um|uma|crie|faça|gere|make|write)\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return [q || prompt];
+  const words = prompt.split(/\s+/).filter((w) => w && !FILLER.has(w.toLowerCase()) && !/^\d+$/.test(w));
+  return [words.join(" ") || prompt];
 }
 
 // ---------- Gemini (free tier) ----------
