@@ -86,6 +86,17 @@ async function readWikipedia(queries, lang) {
 }
 
 const FILLER = new Set("sobre about de do da dos das para for on o a os as um uma uns umas e and the crie faça faca gere make write quero questões questoes questão questao questions question perguntas pergunta itens item".split(" "));
+// Portuguese if the request looks Portuguese, whatever language the app is shown in.
+function requestLang(prompt, uiLang) {
+  if (/[ãõçâêôáéíóú]/i.test(prompt)) return "pt";
+  const w = prompt.toLowerCase().split(/[^a-zà-ú]+/);
+  const pt = w.filter((x) => ["sobre", "questões", "questoes", "de", "da", "do", "das", "dos", "que", "para", "lei", "artigo", "artigos"].includes(x)).length;
+  const en = w.filter((x) => ["about", "questions", "the", "of", "on", "and", "law", "article", "articles"].includes(x)).length;
+  if (pt > en) return "pt";
+  if (en > pt) return "en";
+  return uiLang === "en" ? "en" : "pt";
+}
+
 function fallbackQueries(prompt) {
   const words = prompt.split(/\s+/).filter((w) => w && !FILLER.has(w.toLowerCase()) && !/^\d+$/.test(w));
   return [words.join(" ") || prompt];
@@ -111,9 +122,9 @@ async function callGemini(model, body, ms) {
 
 // Asks Gemini for JSON. Thinking is kept low so answers come back fast; if a model doesn't accept that
 // setting it is retried without it, and the backup model is tried when the first one is missing or busy.
-async function gemini(body, ms = 45000) {
+async function gemini(body, ms = 45000, models = GEMINI_MODELS) {
   let last = 0;
-  for (const model of GEMINI_MODELS) {
+  for (const model of models) {
     const fast = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: "low" } } };
     let r = await callGemini(model, fast, ms);
     if (r.status === 400) r = await callGemini(model, body, ms);
@@ -160,6 +171,7 @@ const QUESTION_SCHEMA = {
 };
 
 async function withGemini(prompt, n, lang) {
+  const t0 = Date.now();
   const language = lang === "pt" ? "Portuguese" : "English";
   const plan = await gemini({
     contents: [{ role: "user", parts: [{ text: `A student wants to study this:\n<<<\n${prompt}\n>>>\nGive 1 to 3 short Wikipedia search queries in ${language} that find the encyclopedia articles covering it. Only the topic words, no question counts.` }] }],
@@ -168,15 +180,18 @@ async function withGemini(prompt, n, lang) {
       responseSchema: { type: "OBJECT", properties: { queries: { type: "ARRAY", items: { type: "STRING" } } }, required: ["queries"] },
       temperature: 0.2,
     },
-  }, 15000).catch(() => null);
+  }, 12000, ["gemini-3.1-flash-lite", ...GEMINI_MODELS]).catch(() => null);
+  const t1 = Date.now();
   const queries = plan && Array.isArray(plan.queries) ? plan.queries.map((q) => clean(q, 80)).filter(Boolean).slice(0, 3) : [];
   const docs = await readWikipedia(queries.length ? queries : fallbackQueries(prompt), lang);
+  const t2 = Date.now();
   if (!docs.length) throw new HttpError(404, "Nothing about that was found on Wikipedia. Try other words.");
   const source = docs.map((d, k) => `[Source ${k + 1}: ${d.title}]\n${d.text}`).join("\n\n");
   const result = await gemini({
     contents: [{ role: "user", parts: [{ text: `${QUESTION_RULES}\n\nWrite ${n} questions for this student request:\n<<<\n${prompt}\n>>>\n\nSource text:\n<<<\n${source}\n>>>` }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: QUESTION_SCHEMA, temperature: 0.4, maxOutputTokens: 8192 },
   });
+  console.log("research timing", { lang, planMs: t1 - t0, wikiMs: t2 - t1, writeMs: Date.now() - t2, docs: docs.length });
   return { result, sources: docs.map((d) => ({ url: d.url, title: `Wikipedia · ${d.title}` })) };
 }
 
@@ -255,7 +270,7 @@ export default route(async (req, res) => {
   const prompt = clean(body.prompt, 600);
   if (prompt.length < 3) throw new HttpError(400, "Write what you want to study.");
   const n = Math.max(5, Math.min(20, Number.parseInt(body.n, 10) || 10));
-  const lang = body.lang === "en" ? "en" : "pt";
+  const lang = requestLang(prompt, body.lang);
 
   const key = dayKey(user.id);
   const used = await redis(["INCR", key]);
@@ -275,6 +290,11 @@ export default route(async (req, res) => {
   if (!questions.length) {
     await redis(["DECR", key]);
     throw new HttpError(502, "The AI couldn't write questions for that. Try asking in a different way.");
+  }
+  const topics = new Set(questions.map((q) => q.topic));
+  if (topics.size > Math.max(3, Math.ceil(questions.length / 3))) {
+    const title = clean(out.result.title, 40) || clean(prompt, 40);
+    questions.forEach((q) => { q.topic = title; });
   }
   const notes = Array.isArray(out.result.notes) ? out.result.notes.slice(0, 10).map((x) => clean(x, 900)).filter(Boolean) : [];
   res.status(200).json({
