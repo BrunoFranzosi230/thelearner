@@ -3395,6 +3395,134 @@ html.vt-theme::view-transition-new(root) {
     transform: translateX(-50%) translateY(-10px) scale(0.96);
   }
 }
+
+/* ---------- dropdowns ---------- */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 8px 38px 8px 14px;
+  min-height: 42px;
+  border-radius: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d6bff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.25s var(--ease-out),
+    transform 0.5s var(--spring);
+}
+select:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-line));
+}
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+select:active {
+  transform: scale(0.97);
+}
+option {
+  background-color: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* where the browser lets the list itself be styled, it opens as a glass menu */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    background-image: none;
+    padding-right: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  select::picker-icon {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    color: var(--accent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      center/contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      center/contain no-repeat;
+    transition: rotate 0.5s var(--spring);
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  select:open {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  ::picker(select) {
+    border: 1px solid var(--glass-line);
+    border-radius: 16px;
+    padding: 6px;
+    margin-block: 6px;
+    min-width: anchor-size(width);
+    background-color: var(--glass-strong);
+    -webkit-backdrop-filter: var(--blur);
+    backdrop-filter: var(--blur);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.25) inset,
+      0 18px 40px -12px rgba(20, 10, 60, 0.45);
+    color: var(--ink);
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+    transform-origin: top center;
+    transition:
+      opacity 0.2s var(--ease-out),
+      transform 0.45s var(--spring),
+      display 0.45s allow-discrete,
+      overlay 0.45s allow-discrete;
+  }
+  select:open::picker(select) {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      transform: scale(0.92) translateY(-6px);
+    }
+  }
+  option {
+    background: transparent;
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 9px 12px;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--accent-soft);
+    outline: none;
+  }
+  option:checked {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  option::checkmark {
+    order: 1;
+    margin-left: auto;
+    font-weight: 900;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
